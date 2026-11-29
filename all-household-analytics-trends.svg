@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="936" height="2880" viewBox="0 0 468 1440"><defs><linearGradient id="h" x2="1" y2="1"><stop stop-color="#7134b8"/><stop offset="1" stop-color="#421778"/></linearGradient><filter id="s" x="-15%" y="-15%" width="130%" height="140%"><feDropShadow dy="3" stdDeviation="6" flood-color="#29364a" flood-opacity=".08"/></filter></defs><rect width="468" height="1440" fill="#f3f5fa"/><rect width="468" height="80" fill="url(#h)"/><text x="22" y="37" font-family="Arial" font-size="17" font-weight="700" fill="#fff">Household analytics · all trends</text><text x="22" y="58" font-family="Arial" font-size="11" fill="#e6d9f6">A visual chart library for your expense tracker</text>
+<rect x='20' y='96' width='207' height='150' rx='17' fill='#fff' filter='url(#s)'/><text x='34' y='121' font-family='Arial' font-size='11' font-weight='700' fill='#243047'>Monthly household spending</text>
+<path d='M36 153h175M36 181h175M36 215 h175' stroke='#eef0f5'/>
+<path d='M38 198 L70 187 L102 193 L134 172 L166 178 L201 151' fill='none' stroke='#7134b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/><circle cx='201' cy='151' r='4' fill='#7134b8'/>
+<text x='36' y='233' font-family='Arial' font-size='8' fill='#929bad'>JUN</text><text x='93' y='233' font-family='Arial' font-size='8' fill='#929bad'>AUG</text><text x='150' y='233' font-family='Arial' font-size='8' fill='#929bad'>OCT</text><text x='194' y='233' font-family='Arial' font-size='8' fill='#929bad'>NOV</text>
+<rect x='241' y='96' width='207' height='150' rx='17' fill='#fff' filter='url(#s)'/><text x='255' y='121' font-family='Arial' font-size='11' font-weight='700' fill='#243047'>Spending by category</text>
+<path d='M257 153h175M257 181h175M257 215 h175' stroke='#eef0f5'/>
+<rect x='261' y='179' width='15' height='36' rx='4' fill='#10a477' fill-opacity='0.55'/>
+<rect x='289' y='162' width='15' height='53' rx='4' fill='#10a477' fill-opacity='0.55'/>
+<rect x='317' y='172' width='15' height='43' rx='4' fill='#10a477' fill-opacity='0.55'/>
+<rect x='345' y='148' width='15' height='67' rx='4' fill='#10a477' fill-opacity='0.55'/>
+<rect x='373' y='159' width='15' height='56' rx='4' fill='#10a477' fill-opacity='0.55'/>
+<rect x='401' y='139' width='15' height='76' rx='4' fill='#10a477' fill-opacity='1'/>
+<text x='257' y='233' font-family='Arial' font-size='8' fill='#929bad'>JUN</text><text x='314' y='233' font-family='Arial' font-size='8' fill='#929bad'>AUG</text><text x='371' y='233' font-family='Arial' font-size='8' fill='#929bad'>OCT</text><text x='415' y='233' font-family='Arial' font-size='8' fill='#929bad'>NOV</text>
+<rect x='20' y='260' width='207' height='150' rx='17' fill='#fff' filter='url(#s)'/><text x='34' y='285' font-family='Arial' font-size='11' font-weight='700' fill='#243047'>Category spend by month</text>
+<path d='M36 317h175M36 345h175M36 379 h175' stroke='#eef0f5'/>
+<text x='36' y='331' font-family='Arial' font-size='8' fill='#758095'>A</text><rect x='55' y='322' width='150' height='11' rx='5' fill='#edf0f5'/><rect x='55' y='322' width='128' height='11' rx='5' fill='#efa943' fill-opacity='1'/>
+<text x='36' y='351' font-family='Arial' font-size='8' fill='#758095'>B</text><rect x='55' y='342' width='150' height='11' rx='5' fill='#edf0f5'/><rect x='55' y='342' width='90' height='11' rx='5' fill='#efa943' fill-opacity='0.6'/>
+<text x='36' y='371' font-family='Arial' font-size='8' fill='#758095'>C</text><rect x='55' y='362' width='150' height='11' rx='5' fill='#edf0f5'/><rect x='55' y='362' width='60' height='11' rx='5' fill='#efa943' fill-opacity='0.6'/>
+<text x='36' y='397' font-family='Arial' font-size='8' fill='#929bad'>JUN</text><text x='93' y='397' font-family='Arial' font-size='8' fill='#929bad'>AUG</text><text x='150' y='397' font-family='Arial' font-size='8' fill='#929bad'>OCT</text><text x='194' y='397' font-family='Arial' font-size='8' fill='#929bad'>NOV</text>
+<rect x='241' y='260' width='207' height='150' rx='17' fill='#fff' filter='url(#s)'/><text x='255' y='285' font-family='Arial' font-size='11' font-weight='700' fill='#243047'>Daily spending this cycle</text>
+<path d='M257 317h175M257 345h175M257 379 h175' stroke='#eef0f5'/>
+<rect x='273' y='327' width='38' height='47' rx='6' fill='#4c73db' fill-opacity='.5'/><rect x='316' y='315' width='38' height='59' rx='6' fill='#4c73db'/><rect x='359' y='338' width='38' height='36' rx='6' fill='#10a477' fill-opacity='.75'/><rect x='402' y='321' width='28' height='53' rx='6' fill='#efa943'/>
+<text x='257' y='397' font-family='Arial' font-size='8' fill='#929bad'>JUN</text><text x='314' y='397' font-family='Arial' font-size='8' fill='#929bad'>AUG</text><text x='371' y='397' font-family='Arial' font-size='8' fill='#929bad'>OCT</text><text x='415' y='397' font-family='Arial' font-size='8' fill='#929bad'>NOV</text>
+<rect x='20' y='424' width='207' height='150' rx='17' fill='#fff' filter='url(#s)'/><text x='34' y='449' font-family='Arial' font-size='11' font-weight='700' fill='#243047'>This cycle vs last cycle</text>
+<path d='M36 481h175M36 509h175M36 543 h175' stroke='#eef0f5'/>
+<path d='M38 526 L70 515 L102 521 L134 500 L166 506 L201 479' fill='none' stroke='#7134b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/><circle cx='201' cy='479' r='4' fill='#7134b8'/>
+<text x='36' y='561' font-family='Arial' font-size='8' fill='#929bad'>JUN</text><text x='93' y='561' font-family='Arial' font-size='8' fill='#929bad'>AUG</text><text x='150' y='561' font-family='Arial' font-size='8' fill='#929bad'>OCT</text><text x='194' y='561' font-family='Arial' font-size='8' fill='#929bad'>NOV</text>
+<rect x='241' y='424' width='207' height='150' rx='17' fill='#fff' filter='url(#s)'/><text x='255' y='449' font-family='Arial' font-size='11' font-weight='700' fill='#243047'>Average daily spending</text>
+<path d='M257 481h175M257 509h175M257 543 h175' stroke='#eef0f5'/>
+<rect x='261' y='507' width='15' height='36' rx='4' fill='#10a477' fill-opacity='0.55'/>
+<rect x='289' y='490' width='15' height='53' rx='4' fill='#10a477' fill-opacity='0.55'/>
+<rect x='317' y='500' width='15' height='43' rx='4' fill='#10a477' fill-opacity='0.55'/>
+<rect x='345' y='476' width='15' height='67' rx='4' fill='#10a477' fill-opacity='0.55'/>
+<rect x='373' y='487' width='15' height='56' rx='4' fill='#10a477' fill-opacity='0.55'/>
+<rect x='401' y='467' width='15' height='76' rx='4' fill='#10a477' fill-opacity='1'/>
+<text x='257' y='561' font-family='Arial' font-size='8' fill='#929bad'>JUN</text><text x='314' y='561' font-family='Arial' font-size='8' fill='#929bad'>AUG</text><text x='371' y='561' font-family='Arial' font-size='8' fill='#929bad'>OCT</text><text x='415' y='561' font-family='Arial' font-size='8' fill='#929bad'>NOV</text>
+<rect x='20' y='588' width='207' height='150' rx='17' fill='#fff' filter='url(#s)'/><text x='34' y='613' font-family='Arial' font-size='11' font-weight='700' fill='#243047'>Paid by each member</text>
+<path d='M36 645h175M36 673h175M36 707 h175' stroke='#eef0f5'/>
+<text x='36' y='659' font-family='Arial' font-size='8' fill='#758095'>A</text><rect x='55' y='650' width='150' height='11' rx='5' fill='#edf0f5'/><rect x='55' y='650' width='128' height='11' rx='5' fill='#efa943' fill-opacity='1'/>
+<text x='36' y='679' font-family='Arial' font-size='8' fill='#758095'>B</text><rect x='55' y='670' width='150' height='11' rx='5' fill='#edf0f5'/><rect x='55' y='670' width='90' height='11' rx='5' fill='#efa943' fill-opacity='0.6'/>
+<text x='36' y='699' font-family='Arial' font-size='8' fill='#758095'>C</text><rect x='55' y='690' width='150' height='11' rx='5' fill='#edf0f5'/><rect x='55' y='690' width='60' height='11' rx='5' fill='#efa943' fill-opacity='0.6'/>
+<text x='36' y='725' font-family='Arial' font-size='8' fill='#929bad'>JUN</text><text x='93' y='725' font-family='Arial' font-size='8' fill='#929bad'>AUG</text><text x='150' y='725' font-family='Arial' font-size='8' fill='#929bad'>OCT</text><text x='194' y='725' font-family='Arial' font-size='8' fill='#929bad'>NOV</text>
+<rect x='241' y='588' width='207' height='150' rx='17' fill='#fff' filter='url(#s)'/><text x='255' y='613' font-family='Arial' font-size='11' font-weight='700' fill='#243047'>Paid vs fair share</text>
+<path d='M257 645h175M257 673h175M257 707 h175' stroke='#eef0f5'/>
+<rect x='273' y='655' width='38' height='47' rx='6' fill='#4c73db' fill-opacity='.5'/><rect x='316' y='643' width='38' height='59' rx='6' fill='#4c73db'/><rect x='359' y='666' width='38' height='36' rx='6' fill='#10a477' fill-opacity='.75'/><rect x='402' y='649' width='28' height='53' rx='6' fill='#efa943'/>
+<text x='257' y='725' font-family='Arial' font-size='8' fill='#929bad'>JUN</text><text x='314' y='725' font-family='Arial' font-size='8' fill='#929bad'>AUG</text><text x='371' y='725' font-family='Arial' font-size='8' fill='#929bad'>OCT</text><text x='415' y='725' font-family='Arial' font-size='8' fill='#929bad'>NOV</text>
+<rect x='20' y='752' width='207' height='150' rx='17' fill='#fff' filter='url(#s)'/><text x='34' y='777' font-family='Arial' font-size='11' font-weight='700' fill='#243047'>Member contributions over time</text>
+<path d='M36 809h175M36 837h175M36 871 h175' stroke='#eef0f5'/>
+<path d='M38 854 L70 843 L102 849 L134 828 L166 834 L201 807' fill='none' stroke='#7134b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/><circle cx='201' cy='807' r='4' fill='#7134b8'/>
+<text x='36' y='889' font-family='Arial' font-size='8' fill='#929bad'>JUN</text><text x='93' y='889' font-family='Arial' font-size='8' fill='#929bad'>AUG</text><text x='150' y='889' font-family='Arial' font-size='8' fill='#929bad'>OCT</text><text x='194' y='889' font-family='Arial' font-size='8' fill='#929bad'>NOV</text>
+<rect x='241' y='752' width='207' height='150' rx='17' fill='#fff' filter='url(#s)'/><text x='255' y='777' font-family='Arial' font-size='11' font-weight='700' fill='#243047'>Unsettled balances by member</text>
+<path d='M257 809h175M257 837h175M257 871 h175' stroke='#eef0f5'/>
+<rect x='261' y='835' width='15' height='36' rx='4' fill='#10a477' fill-opacity='0.55'/>
+<rect x='289' y='818' width='15' height='53' rx='4' fill='#10a477' fill-opacity='0.55'/>
+<rect x='317' y='828' width='15' height='43' rx='4' fill='#10a477' fill-opacity='0.55'/>
+<rect x='345' y='804' width='15' height='67' rx='4' fill='#10a477' fill-opacity='0.55'/>
+<rect x='373' y='815' width='15' height='56' rx='4' fill='#10a477' fill-opacity='0.55'/>
+<rect x='401' y='795' width='15' height='76' rx='4' fill='#10a477' fill-opacity='1'/>
+<text x='257' y='889' font-family='Arial' font-size='8' fill='#929bad'>JUN</text><text x='314' y='889' font-family='Arial' font-size='8' fill='#929bad'>AUG</text><text x='371' y='889' font-family='Arial' font-size='8' fill='#929bad'>OCT</text><text x='415' y='889' font-family='Arial' font-size='8' fill='#929bad'>NOV</text>
+<rect x='20' y='916' width='207' height='150' rx='17' fill='#fff' filter='url(#s)'/><text x='34' y='941' font-family='Arial' font-size='11' font-weight='700' fill='#243047'>Settlement history</text>
+<path d='M36 973h175M36 1001h175M36 1035 h175' stroke='#eef0f5'/>
+<text x='36' y='987' font-family='Arial' font-size='8' fill='#758095'>A</text><rect x='55' y='978' width='150' height='11' rx='5' fill='#edf0f5'/><rect x='55' y='978' width='128' height='11' rx='5' fill='#efa943' fill-opacity='1'/>
+<text x='36' y='1007' font-family='Arial' font-size='8' fill='#758095'>B</text><rect x='55' y='998' width='150' height='11' rx='5' fill='#edf0f5'/><rect x='55' y='998' width='90' height='11' rx='5' fill='#efa943' fill-opacity='0.6'/>
+<text x='36' y='1027' font-family='Arial' font-size='8' fill='#758095'>C</text><rect x='55' y='1018' width='150' height='11' rx='5' fill='#edf0f5'/><rect x='55' y='1018' width='60' height='11' rx='5' fill='#efa943' fill-opacity='0.6'/>
+<text x='36' y='1053' font-family='Arial' font-size='8' fill='#929bad'>JUN</text><text x='93' y='1053' font-family='Arial' font-size='8' fill='#929bad'>AUG</text><text x='150' y='1053' font-family='Arial' font-size='8' fill='#929bad'>OCT</text><text x='194' y='1053' font-family='Arial' font-size='8' fill='#929bad'>NOV</text>
+<rect x='241' y='916' width='207' height='150' rx='17' fill='#fff' filter='url(#s)'/><text x='255' y='941' font-family='Arial' font-size='11' font-weight='700' fill='#243047'>Outstanding balance over time</text>
+<path d='M257 973h175M257 1001h175M257 1035 h175' stroke='#eef0f5'/>
+<rect x='273' y='983' width='38' height='47' rx='6' fill='#4c73db' fill-opacity='.5'/><rect x='316' y='971' width='38' height='59' rx='6' fill='#4c73db'/><rect x='359' y='994' width='38' height='36' rx='6' fill='#10a477' fill-opacity='.75'/><rect x='402' y='977' width='28' height='53' rx='6' fill='#efa943'/>
+<text x='257' y='1053' font-family='Arial' font-size='8' fill='#929bad'>JUN</text><text x='314' y='1053' font-family='Arial' font-size='8' fill='#929bad'>AUG</text><text x='371' y='1053' font-family='Arial' font-size='8' fill='#929bad'>OCT</text><text x='415' y='1053' font-family='Arial' font-size='8' fill='#929bad'>NOV</text>
+<rect x='20' y='1080' width='207' height='150' rx='17' fill='#fff' filter='url(#s)'/><text x='34' y='1105' font-family='Arial' font-size='11' font-weight='700' fill='#243047'>Settlement completion rate</text>
+<path d='M36 1137h175M36 1165h175M36 1199 h175' stroke='#eef0f5'/>
+<path d='M38 1182 L70 1171 L102 1177 L134 1156 L166 1162 L201 1135' fill='none' stroke='#7134b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/><circle cx='201' cy='1135' r='4' fill='#7134b8'/>
+<text x='36' y='1217' font-family='Arial' font-size='8' fill='#929bad'>JUN</text><text x='93' y='1217' font-family='Arial' font-size='8' fill='#929bad'>AUG</text><text x='150' y='1217' font-family='Arial' font-size='8' fill='#929bad'>OCT</text><text x='194' y='1217' font-family='Arial' font-size='8' fill='#929bad'>NOV</text>
+<rect x='241' y='1080' width='207' height='150' rx='17' fill='#fff' filter='url(#s)'/><text x='255' y='1105' font-family='Arial' font-size='11' font-weight='700' fill='#243047'>Budget vs actual</text>
+<path d='M257 1137h175M257 1165h175M257 1199 h175' stroke='#eef0f5'/>
+<rect x='261' y='1163' width='15' height='36' rx='4' fill='#10a477' fill-opacity='0.55'/>
+<rect x='289' y='1146' width='15' height='53' rx='4' fill='#10a477' fill-opacity='0.55'/>
+<rect x='317' y='1156' width='15' height='43' rx='4' fill='#10a477' fill-opacity='0.55'/>
+<rect x='345' y='1132' width='15' height='67' rx='4' fill='#10a477' fill-opacity='0.55'/>
+<rect x='373' y='1143' width='15' height='56' rx='4' fill='#10a477' fill-opacity='0.55'/>
+<rect x='401' y='1123' width='15' height='76' rx='4' fill='#10a477' fill-opacity='1'/>
+<text x='257' y='1217' font-family='Arial' font-size='8' fill='#929bad'>JUN</text><text x='314' y='1217' font-family='Arial' font-size='8' fill='#929bad'>AUG</text><text x='371' y='1217' font-family='Arial' font-size='8' fill='#929bad'>OCT</text><text x='415' y='1217' font-family='Arial' font-size='8' fill='#929bad'>NOV</text>
+<rect x='20' y='1244' width='207' height='150' rx='17' fill='#fff' filter='url(#s)'/><text x='34' y='1269' font-family='Arial' font-size='11' font-weight='700' fill='#243047'>Recurring expenses</text>
+<path d='M36 1301h175M36 1329h175M36 1363 h175' stroke='#eef0f5'/>
+<text x='36' y='1315' font-family='Arial' font-size='8' fill='#758095'>A</text><rect x='55' y='1306' width='150' height='11' rx='5' fill='#edf0f5'/><rect x='55' y='1306' width='128' height='11' rx='5' fill='#efa943' fill-opacity='1'/>
+<text x='36' y='1335' font-family='Arial' font-size='8' fill='#758095'>B</text><rect x='55' y='1326' width='150' height='11' rx='5' fill='#edf0f5'/><rect x='55' y='1326' width='90' height='11' rx='5' fill='#efa943' fill-opacity='0.6'/>
+<text x='36' y='1355' font-family='Arial' font-size='8' fill='#758095'>C</text><rect x='55' y='1346' width='150' height='11' rx='5' fill='#edf0f5'/><rect x='55' y='1346' width='60' height='11' rx='5' fill='#efa943' fill-opacity='0.6'/>
+<text x='36' y='1381' font-family='Arial' font-size='8' fill='#929bad'>JUN</text><text x='93' y='1381' font-family='Arial' font-size='8' fill='#929bad'>AUG</text><text x='150' y='1381' font-family='Arial' font-size='8' fill='#929bad'>OCT</text><text x='194' y='1381' font-family='Arial' font-size='8' fill='#929bad'>NOV</text>
+<rect x='241' y='1244' width='207' height='150' rx='17' fill='#fff' filter='url(#s)'/><text x='255' y='1269' font-family='Arial' font-size='11' font-weight='700' fill='#243047'>Projected cycle total</text>
+<path d='M257 1301h175M257 1329h175M257 1363 h175' stroke='#eef0f5'/>
+<rect x='273' y='1311' width='38' height='47' rx='6' fill='#4c73db' fill-opacity='.5'/><rect x='316' y='1299' width='38' height='59' rx='6' fill='#4c73db'/><rect x='359' y='1322' width='38' height='36' rx='6' fill='#10a477' fill-opacity='.75'/><rect x='402' y='1305' width='28' height='53' rx='6' fill='#efa943'/>
+<text x='257' y='1381' font-family='Arial' font-size='8' fill='#929bad'>JUN</text><text x='314' y='1381' font-family='Arial' font-size='8' fill='#929bad'>AUG</text><text x='371' y='1381' font-family='Arial' font-size='8' fill='#929bad'>OCT</text><text x='415' y='1381' font-family='Arial' font-size='8' fill='#929bad'>NOV</text>
+</svg>

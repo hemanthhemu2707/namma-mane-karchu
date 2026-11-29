@@ -1,0 +1,18 @@
+{
+  "expo": {
+    "name": "Namma Mane Karchu",
+    "slug": "namma-mane-karchu",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#5f259f"
+    },
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.nammamanekarchu.familyexpenses"
+    }
+  }
+}

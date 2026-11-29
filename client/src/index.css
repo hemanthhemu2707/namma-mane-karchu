@@ -1,0 +1,1578 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+/* ==========================================================================
+   THEME TOKENS — NAMMA MANE KARCHU CENTRALIZED DESIGN SYSTEM
+   ========================================================================== */
+
+/* ==========================================================================
+   FINTRACKER 4-WAY REACTIVE THEMING ENGINE (SPECIFICATION V2)
+   ========================================================================== */
+
+/* 1. PhonePe Purple (Signature Indian Fintech) */
+:root,
+[data-theme="phonepe"],
+[data-theme="phonepe-purple"] {
+  /* Specification CSS Custom Properties */
+  --ios-bg: #0B071A;
+  --ios-bg-canvas: #0B071A;
+  --ios-surface-card: #140E2E;
+  --ios-surface-subtle: #1E173D;
+  --ios-border-hairline: #34296B;
+  --ios-text-primary: #FFFFFF;
+  --ios-text-secondary: #B8B0D6;
+  --ios-accent-primary: #5F259F;
+  --ios-status-success: #00B386;
+  --ios-status-warning: #FF9800;
+  --ios-status-danger: #FA3E54;
+  --ios-dock-bg: rgba(20, 14, 46, 0.96);
+  --ios-card-shadow: 0 8px 24px rgba(11, 7, 26, 0.6);
+
+  /* Unified App Semantic Tokens */
+  --primary: #6739B7;
+  --primary-dark: #4C1D95;
+  --primary-light: #7C3AED;
+  --primary-subtle: rgba(103, 57, 183, 0.22);
+  --accent: #5F259F;
+
+  --header-bg: linear-gradient(135deg, #4C1D95 0%, #6D28D9 50%, #5F259F 100%);
+  --header-text: #FFFFFF;
+
+  --bg-app: #0B071A;
+  --bg-card: #140E2E;
+  --bg-surface: #140E2E;
+  --bg-elevated: #1E173D;
+  --bg-subtle: #1E173D;
+
+  --text-primary: #FFFFFF;
+  --text-secondary: #B8B0D6;
+  --text-tertiary: #7C71A3;
+  --text-inverse: #0B071A;
+
+  --border-subtle: #34296B;
+  --border-card: #34296B;
+  --divider: #1E173D;
+
+  --dock-bg: rgba(20, 14, 46, 0.96);
+  --dock-border: #34296B;
+
+  --success: #00B386;
+  --success-bg: rgba(0, 179, 134, 0.16);
+  --success-border: rgba(0, 179, 134, 0.35);
+  --success-text: #34D399;
+
+  --error: #FA3E54;
+  --error-bg: rgba(250, 62, 84, 0.16);
+  --error-border: rgba(250, 62, 84, 0.35);
+  --error-text: #FCA5A5;
+
+  --warning: #FF9800;
+  --warning-bg: rgba(255, 152, 0, 0.16);
+  --warning-border: rgba(255, 152, 0, 0.35);
+  --warning-text: #FCD34D;
+
+  --info: #3B82F6;
+  --info-bg: rgba(59, 130, 246, 0.16);
+  --info-border: rgba(59, 130, 246, 0.35);
+  --info-text: #93C5FD;
+
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-card: 0 8px 24px rgba(11, 7, 26, 0.6);
+  --shadow-card-hover: 0 12px 28px rgba(103, 57, 183, 0.28);
+  --shadow-sheet: 0 -8px 32px rgba(11, 7, 26, 0.8);
+  --shadow-fab: 0 8px 24px rgba(103, 57, 183, 0.45);
+  --calendar-invert: 1;
+}
+
+/* 2. Clean Daylight Light */
+[data-theme="light"],
+[data-theme="clean-daylight"] {
+  /* Specification CSS Custom Properties */
+  --ios-bg: #F7F8FA;
+  --ios-bg-canvas: #F7F8FA;
+  --ios-surface-card: #FFFFFF;
+  --ios-surface-subtle: #F1F5F9;
+  --ios-border-hairline: #E2E8F0;
+  --ios-text-primary: #0F172A;
+  --ios-text-secondary: #475569;
+  --ios-accent-primary: #5F259F;
+  --ios-status-success: #00B386;
+  --ios-status-warning: #FF9800;
+  --ios-status-danger: #FA3E54;
+  --ios-dock-bg: rgba(255, 255, 255, 0.94);
+  --ios-card-shadow: 0 2px 10px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.02);
+
+  /* Unified App Semantic Tokens */
+  --primary: #5F259F;
+  --primary-dark: #421778;
+  --primary-light: #7C3AED;
+  --primary-subtle: rgba(95, 37, 159, 0.10);
+  --accent: #5F259F;
+
+  --header-bg: linear-gradient(135deg, #7C3AED 0%, #5F259F 100%);
+  --header-text: #FFFFFF;
+
+  --bg-app: #F7F8FA;
+  --bg-card: #FFFFFF;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #F1F5F9;
+  --bg-subtle: #F1F5F9;
+
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --text-tertiary: #94A3B8;
+  --text-inverse: #FFFFFF;
+
+  --border-subtle: #E2E8F0;
+  --border-card: rgba(16, 24, 40, 0.06);
+  --divider: #F1F5F9;
+
+  --dock-bg: rgba(255, 255, 255, 0.94);
+  --dock-border: #E2E8F0;
+
+  --success: #00B386;
+  --success-bg: #E8F8F0;
+  --success-border: #A7F3D0;
+  --success-text: #065F46;
+
+  --error: #FA3E54;
+  --error-bg: #FEF2F2;
+  --error-border: #FECACA;
+  --error-text: #991B1B;
+
+  --warning: #FF9800;
+  --warning-bg: #FFFBEB;
+  --warning-border: #FDE68A;
+  --warning-text: #92400E;
+
+  --info: #2563EB;
+  --info-bg: #EFF6FF;
+  --info-border: #BFDBFE;
+  --info-text: #1E40AF;
+
+  --shadow-sm: 0 1px 3px rgba(16, 24, 40, 0.04);
+  --shadow-card: 0 2px 10px rgba(15, 23, 42, 0.04);
+  --shadow-card-hover: 0 8px 24px rgba(95, 37, 159, 0.12);
+  --shadow-sheet: 0 -8px 32px rgba(16, 24, 40, 0.16);
+  --shadow-fab: 0 8px 24px rgba(95, 37, 159, 0.35);
+  --calendar-invert: 0;
+}
+
+/* 3. Obsidian Dark */
+[data-theme="dark"],
+[data-theme="cred-dark"],
+[data-theme="midnight"],
+[data-theme="slate"] {
+  /* Specification CSS Custom Properties */
+  --ios-bg: #090D16;
+  --ios-bg-canvas: #090D16;
+  --ios-surface-card: #111827;
+  --ios-surface-subtle: #1E293B;
+  --ios-border-hairline: #1F2937;
+  --ios-text-primary: #F8FAFC;
+  --ios-text-secondary: #94A3B8;
+  --ios-accent-primary: #6366F1;
+  --ios-status-success: #10B981;
+  --ios-status-warning: #F59E0B;
+  --ios-status-danger: #F43F5E;
+  --ios-dock-bg: rgba(17, 24, 39, 0.92);
+  --ios-card-shadow: none;
+
+  /* Unified App Semantic Tokens */
+  --primary: #6366F1;
+  --primary-dark: #4F46E5;
+  --primary-light: #818CF8;
+  --primary-subtle: rgba(99, 102, 241, 0.16);
+  --accent: #6366F1;
+
+  --header-bg: linear-gradient(135deg, #111827 0%, #1F2937 50%, #374151 100%);
+  --header-text: #F8FAFC;
+
+  --bg-app: #090D16;
+  --bg-card: #111827;
+  --bg-surface: #111827;
+  --bg-elevated: #1E293B;
+  --bg-subtle: #1E293B;
+
+  --text-primary: #F8FAFC;
+  --text-secondary: #94A3B8;
+  --text-tertiary: #64748B;
+  --text-inverse: #090D16;
+
+  --border-subtle: #1F2937;
+  --border-card: #1F2937;
+  --divider: #1E293B;
+
+  --dock-bg: rgba(17, 24, 39, 0.92);
+  --dock-border: #1F2937;
+
+  --success: #10B981;
+  --success-bg: rgba(16, 185, 129, 0.15);
+  --success-border: rgba(16, 185, 129, 0.3);
+  --success-text: #34D399;
+
+  --error: #F43F5E;
+  --error-bg: rgba(244, 63, 94, 0.15);
+  --error-border: rgba(244, 63, 94, 0.3);
+  --error-text: #FCA5A5;
+
+  --warning: #F59E0B;
+  --warning-bg: rgba(245, 158, 11, 0.15);
+  --warning-border: rgba(245, 158, 11, 0.3);
+  --warning-text: #FCD34D;
+
+  --info: #60A5FA;
+  --info-bg: rgba(96, 165, 250, 0.15);
+  --info-border: rgba(96, 165, 250, 0.3);
+  --info-text: #93C5FD;
+
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+  --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.4);
+  --shadow-card-hover: 0 8px 24px rgba(99, 102, 241, 0.2);
+  --shadow-sheet: 0 -8px 32px rgba(0, 0, 0, 0.6);
+  --shadow-fab: 0 8px 24px rgba(99, 102, 241, 0.4);
+  --calendar-invert: 1;
+}
+
+/* ==========================================================================
+   TYPOGRAPHY & GLOBAL STYLES (iOS Native & Inter Font Stack)
+   ========================================================================== */
+
+:root {
+  /* Typography Scale */
+  --font-page-heading: 24px;
+  --font-section-heading: 20px;
+  --font-card-heading: 17px;
+  --font-body: 15px;
+  --font-secondary: 13px;
+  --font-label: 13px;
+  --font-button: 15px;
+  --font-input: 16px;
+  --font-hero-stat: 32px;
+
+  /* Spacing Grid (8px System) */
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 20px;
+  --space-xl: 24px;
+  --space-2xl: 32px;
+  --space-3xl: 48px;
+
+  /* Border Radii */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-btn: 14px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-sheet: 24px;
+  --radius-full: 9999px;
+
+  /* Transitions */
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-normal: 250ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI", sans-serif;
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-size: var(--font-body);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
+  overflow-x: hidden;
+  font-feature-settings: "tnum";
+  font-variant-numeric: tabular-nums;
+}
+
+/* App Viewport Container */
+.app-viewport, .app-container {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-app);
+  max-width: 600px;
+  margin: 0 auto;
+  position: relative;
+  box-shadow: 0 0 50px rgba(0, 0, 0, 0.05);
+  padding-bottom: calc(84px + env(safe-area-inset-bottom, 12px));
+}
+
+@media (min-width: 1024px) {
+  .app-viewport, .app-container {
+    max-width: 860px;
+    padding-bottom: 40px;
+  }
+}
+
+/* ==========================================================================
+   HEADER & NAVIGATION — DUAL-ROW MODERN FINTECH SYSTEM (MATCHING UI SPEC)
+   ========================================================================== */
+
+.app-header {
+  background: var(--header-bg);
+  color: var(--header-text);
+  /* Top clearance: Generous margin below iPhone Notch, Dynamic Island, and Vercel Top Banner */
+  padding-top: max(50px, calc(env(safe-area-inset-top, 44px) + 14px));
+  padding-bottom: 14px;
+  padding-left: 16px;
+  padding-right: 16px;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.16);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: padding 0.25s cubic-bezier(0.4, 0, 0.2, 1), background var(--transition-normal);
+}
+
+/* The install banner sits above the header in browser mode, so the header
+   should not reserve a second full notch-sized gap on compact screens. */
+@media (max-width: 767px) {
+  .app-header {
+    padding-top: 12px;
+  }
+}
+
+@media (display-mode: standalone) and (max-width: 767px) {
+  .app-header {
+    padding-top: max(12px, env(safe-area-inset-top, 12px));
+  }
+}
+
+.app-header.collapsed {
+  padding-bottom: 10px;
+}
+
+@media (min-width: 768px) {
+  .app-header {
+    padding-top: 20px;
+    padding-bottom: 16px;
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+}
+
+/* Top Row: Brand Identity & Large Profile Avatar */
+.header-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 12px;
+}
+
+.header-brand-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.header-logo-squircle {
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+  position: relative;
+  flex-shrink: 0;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12);
+}
+
+.header-logo-rupee-badge {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  color: var(--primary, #5F259F);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.header-brand-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.header-title {
+  font-size: 19px;
+  font-weight: 700;
+  color: #FFFFFF;
+  letter-spacing: -0.3px;
+  line-height: 1.2;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.header-subtitle {
+  font-size: 13.5px;
+  color: rgba(255, 255, 255, 0.88);
+  font-weight: 450;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* User Profile Avatar (Circle on top right) */
+.header-profile-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  color: var(--primary, #5F259F);
+  font-size: 19px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.header-profile-avatar:active {
+  transform: scale(0.94);
+}
+
+/* Horizontal Subtle Divider */
+.header-horizontal-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.16);
+  margin: 14px 0 12px 0;
+  width: 100%;
+}
+
+/* Bottom Row: 3 Action Pills */
+.header-action-pills {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  width: 100%;
+}
+
+.header-action-pills.six-col {
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+}
+
+.header-action-pills.five-col {
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}
+
+.header-action-pills.four-col {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.header-action-pills.three-col {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.header-action-pills.two-col {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.header-pill-btn {
+  height: 46px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #FFFFFF;
+  font-size: 14.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all var(--transition-fast);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.header-pill-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.header-pill-btn:active {
+  transform: scale(0.97);
+}
+
+.header-pill-btn.active {
+  background: #FFFFFF;
+  color: var(--primary, #5F259F);
+  border-color: #FFFFFF;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+}
+
+/* Header Back Button (Responsive for Admin and Profile Headers) */
+.header-nav-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  min-height: 38px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #FFFFFF;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all var(--transition-fast);
+  flex-shrink: 0;
+}
+
+.header-nav-back-btn:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.header-nav-back-btn:active {
+  transform: scale(0.96);
+}
+
+@media (max-width: 520px) {
+  .header-nav-back-btn {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 50%;
+  }
+  .header-nav-back-btn span {
+    display: none;
+  }
+  .header-pill-btn span {
+    display: none;
+  }
+  .header-pill-btn {
+    height: 40px;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+    border-radius: 12px;
+  }
+  .header-action-pills.six-col {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4px;
+  }
+  .header-action-pills.five-col {
+    grid-template-columns: repeat(5, 1fr);
+    gap: 5px;
+  }
+  .header-action-pills.four-col {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .header-action-pills.three-col {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+}
+
+@media (max-width: 360px) {
+  .header-logo-squircle {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+  }
+  .header-title {
+    font-size: 16px;
+  }
+  .header-subtitle {
+    font-size: 11px;
+  }
+  .header-profile-avatar {
+    width: 34px;
+    height: 34px;
+    font-size: 15px;
+  }
+  .header-action-pills {
+    gap: 4px;
+  }
+  .header-pill-btn {
+    height: 38px;
+    border-radius: 10px;
+  }
+}
+
+/* ==========================================================================
+   UNIVERSAL FORM RESPONSIVENESS & STANDARDIZATION
+   ========================================================================== */
+
+.responsive-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  width: 100%;
+}
+
+.responsive-form-grid-2-1 {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 12px;
+  width: 100%;
+}
+
+.form-row-2col-compact {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  width: 100%;
+}
+
+@media (max-width: 520px) {
+  .responsive-form-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .responsive-form-grid-2-1 {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
+/* Card Entrance & Motion Keyframes */
+@keyframes cardSlideUpFade {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Cards with Touch Motion & Ambient Background SVG Mesh */
+.fintech-card {
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-card);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-card);
+  box-shadow: var(--shadow-card);
+  padding: 16px 18px;
+  animation: cardSlideUpFade 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1),
+              box-shadow 0.22s cubic-bezier(0.2, 0.9, 0.3, 1),
+              border-color 0.2s ease,
+              background var(--transition-normal);
+  will-change: transform, opacity;
+}
+
+/* Ambient Radial Glow & Geometric SVG Accent */
+.fintech-card::before {
+  content: '';
+  position: absolute;
+  top: -30px;
+  right: -30px;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--primary-subtle) 0%, transparent 70%);
+  pointer-events: none;
+  opacity: 0.6;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.fintech-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card-hover);
+  border-color: rgba(124, 58, 237, 0.35);
+}
+
+.fintech-card:hover::before {
+  opacity: 0.9;
+  transform: scale(1.15);
+}
+
+/* Native Touch Motion (Active Press for Touch & Click) */
+.fintech-card:active {
+  transform: scale(0.985);
+  box-shadow: var(--shadow-sm);
+  transition-duration: 80ms;
+}
+
+@media (max-width: 480px) {
+  .fintech-card {
+    padding: 14px 14px;
+    border-radius: 18px;
+  }
+  .btn-primary, .btn-secondary {
+    min-height: 44px;
+    font-size: 14px;
+  }
+}
+
+.fintech-card-interactive {
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Buttons */
+.btn-primary {
+  min-height: 48px;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+  color: var(--text-inverse);
+  border: none;
+  border-radius: var(--radius-btn);
+  padding: 0 20px;
+  font-size: var(--font-button);
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  transition: all var(--transition-fast);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+.btn-primary:active {
+  transform: scale(0.98);
+  opacity: 0.92;
+}
+
+.btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn-secondary {
+  min-height: 48px;
+  background: var(--bg-card);
+  color: var(--primary);
+  border: 1.5px solid var(--border-subtle);
+  border-radius: var(--radius-btn);
+  padding: 0 18px;
+  font-size: var(--font-button);
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  transition: all var(--transition-fast);
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+.active-cycle-badge,
+.active-cycle-badge * {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+.btn-primary,
+.btn-primary *,
+.btn-secondary,
+.btn-secondary *,
+.badge-pill,
+.badge-pill * {
+  white-space: nowrap !important;
+}
+
+.btn-secondary:active {
+  background: var(--primary-subtle);
+  border-color: var(--primary);
+  transform: scale(0.98);
+}
+
+/* ==========================================================================
+   FORM CONTROLS & MOBILE DATE PICKER STANDARDIZATION
+   ========================================================================== */
+
+.input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.input-label {
+  font-size: var(--font-label);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.input-control {
+  width: 100%;
+  height: 48px;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-subtle);
+  background: var(--bg-card);
+  font-size: var(--font-input);
+  font-family: inherit;
+  color: var(--text-primary);
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.input-control:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-subtle);
+}
+
+.input-control::placeholder {
+  color: var(--text-tertiary);
+  font-size: var(--font-body);
+}
+
+/* Native Mobile Date Picker Overrides */
+input[type="date"].input-control {
+  min-height: 48px;
+  height: 48px;
+  padding: 0 12px;
+  font-size: 15px;
+  font-family: inherit;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+
+input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+  margin: 0;
+  padding: 0;
+  min-height: 1.5em;
+  line-height: 1.5;
+  color: var(--text-primary);
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.7;
+  filter: invert(var(--calendar-invert, 0));
+  padding: 4px;
+  margin-right: -4px;
+}
+
+.date-field-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  width: 100%;
+}
+
+.date-field-grid > * {
+  min-width: 0;
+}
+
+.vault-heading-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.vault-heading-copy {
+  min-width: 0;
+}
+
+.vault-heading-copy h2 {
+  overflow-wrap: anywhere;
+}
+
+.vault-heading-copy > span {
+  display: block;
+}
+
+.mobile-scroll-row {
+  min-width: 0;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mobile-scroll-row::-webkit-scrollbar {
+  display: none;
+}
+
+/* iOS-Style Segmented Control */
+.segmented-control {
+  display: flex;
+  background: var(--bg-app);
+  padding: 3px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+}
+
+.segmented-option {
+  flex: 1;
+  padding: 8px 12px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  transition: all var(--transition-fast);
+}
+
+.segmented-option.active {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+/* ==========================================================================
+   BOTTOM NAVIGATION DOCK
+   ========================================================================== */
+
+.bottom-dock {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 600px;
+  height: calc(66px + env(safe-area-inset-bottom, 12px));
+  background: var(--dock-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-top: 1px solid var(--dock-border);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-around;
+  padding-top: 6px;
+  padding-bottom: max(6px, env(safe-area-inset-bottom, 6px));
+  padding-left: max(8px, env(safe-area-inset-left, 8px));
+  padding-right: max(8px, env(safe-area-inset-right, 8px));
+  z-index: 50;
+  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.05);
+}
+
+@media (min-width: 1024px) {
+  .bottom-dock {
+    max-width: 860px;
+  }
+}
+
+.dock-slot {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 6px 0;
+  transition: all var(--transition-fast);
+  min-height: 44px;
+}
+
+.dock-slot.active {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.dock-slot .slot-icon {
+  transition: transform var(--transition-fast);
+}
+
+.dock-slot.active .slot-icon {
+  transform: scale(1.08);
+}
+
+.dock-slot span {
+  font-size: 11px;
+  margin-top: 2px;
+  letter-spacing: -0.2px;
+}
+
+/* Center FAB */
+.dock-fab {
+  width: 54px;
+  height: 54px;
+  border-radius: var(--radius-full);
+  background: linear-gradient(135deg, var(--primary-light) 0%, var(--primary) 100%);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-fab);
+  border: 3px solid var(--bg-card);
+  cursor: pointer;
+  margin-top: -24px;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.dock-fab:active {
+  transform: scale(0.92);
+}
+
+/* Bottom Sheet */
+.sheet-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(16, 24, 40, 0.65);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 100;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  animation: overlayFadeIn 0.2s ease-out forwards;
+}
+
+.sheet-modal {
+  width: 100%;
+  max-width: 600px;
+  max-height: min(90vh, 90dvh);
+  background: var(--bg-card);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  padding-top: 16px;
+  padding-left: max(20px, env(safe-area-inset-left, 20px));
+  padding-right: max(20px, env(safe-area-inset-right, 20px));
+  padding-bottom: max(32px, env(safe-area-inset-bottom, 32px));
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-sheet);
+  animation: sheetSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  overflow-y: auto;
+}
+
+@media (max-width: 430px) {
+  .vault-heading-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .vault-heading-row > .btn-primary {
+    align-self: flex-start;
+    min-height: 44px !important;
+  }
+
+  .date-field-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .vault-details-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .sheet-modal {
+    padding-left: max(16px, env(safe-area-inset-left, 16px));
+    padding-right: max(16px, env(safe-area-inset-right, 16px));
+    padding-bottom: max(24px, env(safe-area-inset-bottom, 24px));
+  }
+}
+
+.sheet-drag-handle {
+  width: 44px;
+  height: 5px;
+  background: var(--border-subtle);
+  border-radius: var(--radius-full);
+  margin: 0 auto 14px auto;
+}
+
+@keyframes overlayFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes sheetSlideUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+/* Badges */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  font-size: var(--font-label);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.badge-success {
+  background: var(--success-bg);
+  color: var(--success-text);
+  border: 1px solid var(--success-border);
+}
+
+.badge-warning {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  border: 1px solid var(--warning-border);
+}
+
+.badge-error {
+  background: var(--error-bg);
+  color: var(--error-text);
+  border: 1px solid var(--error-border);
+}
+
+.badge-primary {
+  background: var(--primary-subtle);
+  color: var(--primary);
+}
+
+/* Category Filter Pill */
+.filter-pill {
+  height: 38px;
+  padding: 0 16px;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all var(--transition-fast);
+}
+
+.filter-pill.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #FFFFFF;
+}
+
+/* Skeletons */
+.skeleton {
+  background: linear-gradient(90deg, var(--bg-app) 25%, var(--border-subtle) 50%, var(--bg-app) 75%);
+  background-size: 200% 100%;
+  animation: skeletonPulse 1.5s infinite;
+  border-radius: var(--radius-sm);
+}
+
+@keyframes skeletonPulse {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* ==========================================================================
+   APP LOADER & PAGE TRANSITION SYSTEM (FAITHFUL TO BRAND SPLASH)
+   ========================================================================== */
+.app-loader-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  animation: loaderFadeIn 0.22s ease-out forwards;
+  background: radial-gradient(circle at 50% 38%, #F2EFFE 0%, #F7F6FC 38%, #FAF9FD 70%, #FFFFFF 100%);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+[data-theme="cred-dark"] .app-loader-fullscreen {
+  background: radial-gradient(circle at 50% 38%, rgba(88, 28, 135, 0.22) 0%, rgba(19, 21, 26, 0.8) 40%, #0B0D10 80%, #0B0D10 100%);
+}
+
+[data-theme="emerald-wealth"] .app-loader-fullscreen {
+  background: radial-gradient(circle at 50% 38%, #E6F4EA 0%, #F3F8F5 40%, #F8FAF9 80%, #FFFFFF 100%);
+}
+
+[data-theme="royal-blue"] .app-loader-fullscreen {
+  background: radial-gradient(circle at 50% 38%, #EBF3FE 0%, #F2F6FC 40%, #F8FAFC 80%, #FFFFFF 100%);
+}
+
+.app-loader-inline {
+  width: 100%;
+  min-height: 380px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+  animation: loaderFadeIn 0.25s ease-out forwards;
+  user-select: none;
+}
+
+@keyframes loaderFadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Concentric Ripple Wave Rings */
+.loader-ambient-rings {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  width: 520px;
+  height: 520px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.loader-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid rgba(124, 58, 237, 0.07);
+  box-sizing: border-box;
+}
+
+[data-theme="cred-dark"] .loader-ring {
+  border-color: rgba(242, 184, 75, 0.08);
+}
+
+.loader-ring-1 {
+  width: 136px;
+  height: 136px;
+  border-color: rgba(124, 58, 237, 0.12);
+  animation: loaderRingPulse 3s ease-in-out infinite;
+}
+
+.loader-ring-2 {
+  width: 200px;
+  height: 200px;
+  border-color: rgba(124, 58, 237, 0.09);
+  animation: loaderRingPulse 3.5s ease-in-out infinite 0.3s;
+}
+
+.loader-ring-3 {
+  width: 280px;
+  height: 280px;
+  border-color: rgba(124, 58, 237, 0.07);
+  animation: loaderRingPulse 4s ease-in-out infinite 0.6s;
+}
+
+.loader-ring-4 {
+  width: 380px;
+  height: 380px;
+  border-color: rgba(124, 58, 237, 0.05);
+  animation: loaderRingPulse 4.5s ease-in-out infinite 0.9s;
+}
+
+.loader-ring-5 {
+  width: 490px;
+  height: 490px;
+  border-color: rgba(124, 58, 237, 0.035);
+  animation: loaderRingPulse 5s ease-in-out infinite 1.2s;
+}
+
+@keyframes loaderRingPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scale(1.035);
+    opacity: 1;
+  }
+}
+
+/* Central Squircle Icon Badge */
+.loader-badge-container {
+  position: relative;
+  z-index: 2;
+  margin-bottom: 24px;
+}
+
+.loader-squircle {
+  width: 90px;
+  height: 90px;
+  border-radius: 26px;
+  background: linear-gradient(145deg, #7E22CE 0%, #581C87 50%, #3B0764 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    0 16px 36px rgba(88, 28, 135, 0.36),
+    0 4px 12px rgba(88, 28, 135, 0.22),
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.4),
+    inset 0 -2.5px 4px rgba(0, 0, 0, 0.35);
+  animation: loaderFloat 3s ease-in-out infinite;
+  transition: transform 0.2s ease;
+}
+
+[data-theme="cred-dark"] .loader-squircle {
+  background: linear-gradient(145deg, #421778 0%, #2A0845 50%, #150028 100%);
+  box-shadow:
+    0 16px 36px rgba(0, 0, 0, 0.6),
+    0 4px 12px rgba(242, 184, 75, 0.15),
+    inset 0 1.5px 2px rgba(242, 184, 75, 0.4),
+    inset 0 -2.5px 4px rgba(0, 0, 0, 0.6);
+}
+
+@keyframes loaderFloat {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-3px) scale(1.02);
+  }
+}
+
+/* Shimmer Progress Track */
+.loader-progress-track {
+  width: 72px;
+  height: 4px;
+  background: rgba(124, 58, 237, 0.12);
+  border-radius: 999px;
+  position: relative;
+  overflow: hidden;
+  margin-top: 24px;
+}
+
+[data-theme="cred-dark"] .loader-progress-track {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.loader-progress-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: 28px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #7C3AED 0%, #A855F7 50%, #7C3AED 100%);
+  animation: loaderShimmerGlide 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+[data-theme="cred-dark"] .loader-progress-bar {
+  background: linear-gradient(90deg, #F2B84B 0%, #FCD34D 50%, #F2B84B 100%);
+}
+
+@keyframes loaderShimmerGlide {
+  0% {
+    transform: translateX(-32px);
+  }
+  50% {
+    transform: translateX(48px);
+  }
+  100% {
+    transform: translateX(-32px);
+  }
+}
+
+.loader-footer-pinned {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom, 24px) + 16px);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.15px;
+  color: #94A3B8;
+  text-align: center;
+  user-select: none;
+}
+
+[data-theme="cred-dark"] .loader-footer-pinned {
+  color: #64748B;
+}
+
+/* ==========================================================================
+   RECENT ACTIVITY & SETTLEMENTS POPUP MODAL STYLES & ANIMATIONS
+   ========================================================================== */
+
+@keyframes bellRingWiggle {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  15% {
+    transform: rotate(16deg) scale(1.1);
+  }
+  30% {
+    transform: rotate(-14deg) scale(1.1);
+  }
+  45% {
+    transform: rotate(10deg);
+  }
+  60% {
+    transform: rotate(-10deg);
+  }
+  75% {
+    transform: rotate(4deg);
+  }
+  85% {
+    transform: rotate(-4deg);
+  }
+}
+
+.bell-ring-animated {
+  display: inline-block;
+  transform-origin: top center;
+  animation: bellRingWiggle 2.4s ease-in-out infinite;
+}
+
+@keyframes adminCardGlow {
+  0%, 100% {
+    box-shadow: 0 0 16px rgba(124, 58, 237, 0.3), 0 0 4px rgba(236, 72, 153, 0.2);
+    border-color: rgba(167, 139, 250, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 28px rgba(139, 92, 246, 0.55), 0 0 12px rgba(236, 72, 153, 0.4);
+    border-color: rgba(192, 132, 252, 0.85);
+  }
+}
+
+.admin-reminder-glow-card {
+  animation: adminCardGlow 2.8s ease-in-out infinite;
+}
+
+@keyframes livePulseDot {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.35);
+    opacity: 0.65;
+  }
+}
+
+.live-pulse-badge-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10B981;
+  box-shadow: 0 0 8px #10B981;
+  animation: livePulseDot 1.8s ease-in-out infinite;
+}
+
+@keyframes slideInUpFade {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.stagger-slide-item {
+  animation: slideInUpFade 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes flowArrowGlide {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(4px);
+  }
+}
+
+.flow-arrow-animated {
+  display: inline-block;
+  animation: flowArrowGlide 1.6s ease-in-out infinite;
+}
+
+@keyframes remindShimmerBtn {
+  0% {
+    background-position: -150% 0;
+  }
+  100% {
+    background-position: 150% 0;
+  }
+}
+
+.remind-shimmer-button {
+  background: linear-gradient(90deg, #7C3AED 0%, #A855F7 25%, #EC4899 50%, #A855F7 75%, #7C3AED 100%);
+  background-size: 250% 100%;
+  animation: remindShimmerBtn 3s linear infinite;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  white-space: nowrap;
+}
+
+.catchup-modal-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.catchup-modal-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.catchup-modal-scroll::-webkit-scrollbar-thumb {
+  background: var(--border-subtle, rgba(255, 255, 255, 0.2));
+  border-radius: 999px;
+}
+.catchup-modal-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--text-tertiary, rgba(255, 255, 255, 0.35));
+}
+
+.remind-shimmer-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(124, 58, 237, 0.45);
+}
+
+.remind-shimmer-button:active {
+  transform: scale(0.97);
+}
+
+

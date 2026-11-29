@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.nammamanekarchu.familyexpenses",
+        "sha256_cert_fingerprints": ["68:93:54:B8:9B:CD:0B:17:D6:9B:A1:01:60:7A:4B:19:6A:4A:72:B4:2E:19:41:A3:97:BA:86:30:BE:E9:78:4F"]
+      }
+    }]
