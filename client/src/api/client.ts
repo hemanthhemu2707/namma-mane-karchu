@@ -187,6 +187,9 @@ export const api = {
   createDocument: (payload: any) =>
     request<any>('/vault', { method: 'POST', body: JSON.stringify(payload) }),
 
+  updateDocument: (docId: number, payload: any) =>
+    request<any>(`/vault/${docId}`, { method: 'PUT', body: JSON.stringify(payload) }),
+
   deleteDocument: (docId: number) =>
     request<any>(`/vault/${docId}`, { method: 'DELETE' }),
 

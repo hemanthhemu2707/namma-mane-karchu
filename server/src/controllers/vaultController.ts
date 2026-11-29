@@ -25,6 +25,7 @@ export const getDocuments = async (req: AuthenticatedRequest, res: Response): Pr
       SELECT d.doc_id as "docId", d.fam_id as "famId", d.category,
              d.title, d.description, d.account_or_identifier as "accountOrIdentifier",
              d.file_name as "fileName", d.mime_type as "mimeType", d.file_data as "fileData",
+             COALESCE(d.files, '[]'::jsonb) as files,
              d.created_by as "createdBy", u.us_name as "createdByName",
              d.created_at as "createdAt", d.updated_at as "updatedAt"
       FROM expance.tbl_home_documents d
@@ -34,7 +35,23 @@ export const getDocuments = async (req: AuthenticatedRequest, res: Response): Pr
     `;
 
     const result = await query(sql, params);
-    res.json({ success: true, documents: result.rows });
+
+    const documents = result.rows.map((row: any) => {
+      let files = Array.isArray(row.files) ? row.files : [];
+      if (files.length === 0 && row.fileData) {
+        files = [{
+          name: row.fileName || 'document',
+          mimeType: row.mimeType || (row.fileData.startsWith('data:application/pdf') ? 'application/pdf' : 'image/jpeg'),
+          data: row.fileData
+        }];
+      }
+      return {
+        ...row,
+        files
+      };
+    });
+
+    res.json({ success: true, documents });
   } catch (error) {
     console.error('getDocuments error:', error);
     res.status(500).json({ success: false, message: 'Failed to retrieve home documents.' });
@@ -45,18 +62,39 @@ export const createDocument = async (req: AuthenticatedRequest, res: Response): 
   try {
     const familyId = req.user!.familyId;
     const userId = req.user!.userId;
-    const { category, title, description, accountOrIdentifier, fileName, mimeType, fileData } = req.body;
+    const { category, title, description, accountOrIdentifier, fileName, mimeType, fileData, files } = req.body;
 
     if (!category || !title) {
       res.status(400).json({ success: false, message: 'Document category and title are required.' });
       return;
     }
 
+    let filesList: Array<{ name: string; mimeType: string; data: string; size?: number }> = [];
+
+    if (Array.isArray(files) && files.length > 0) {
+      filesList = files
+        .filter((f: any) => f && f.data)
+        .map((f: any, idx: number) => ({
+          name: f.name || `file_${idx + 1}`,
+          mimeType: f.mimeType || (f.data.startsWith('data:application/pdf') ? 'application/pdf' : 'image/jpeg'),
+          data: f.data,
+          size: f.size || undefined
+        }));
+    } else if (fileData) {
+      filesList = [{
+        name: fileName || 'document',
+        mimeType: mimeType || (fileData.startsWith('data:application/pdf') ? 'application/pdf' : 'image/jpeg'),
+        data: fileData
+      }];
+    }
+
+    const primaryFile = filesList[0] || null;
+
     const result = await query(
       `INSERT INTO expance.tbl_home_documents (
         fam_id, category, title, description, account_or_identifier,
-        file_name, mime_type, file_data, created_by, created_at, updated_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+        file_name, mime_type, file_data, files, created_by, created_at, updated_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
       RETURNING doc_id`,
       [
         familyId,
@@ -64,9 +102,10 @@ export const createDocument = async (req: AuthenticatedRequest, res: Response): 
         title.trim(),
         description || '',
         accountOrIdentifier || '',
-        fileName || null,
-        mimeType || null,
-        fileData || null,
+        primaryFile ? primaryFile.name : (fileName || null),
+        primaryFile ? primaryFile.mimeType : (mimeType || null),
+        primaryFile ? primaryFile.data : (fileData || null),
+        JSON.stringify(filesList),
         userId
       ]
     );
@@ -74,7 +113,8 @@ export const createDocument = async (req: AuthenticatedRequest, res: Response): 
     res.status(201).json({
       success: true,
       message: 'Document saved to Home Vault successfully.',
-      docId: result.rows[0].doc_id
+      docId: result.rows[0].doc_id,
+      filesCount: filesList.length
     });
   } catch (error) {
     console.error('createDocument error:', error);
@@ -86,7 +126,7 @@ export const updateDocument = async (req: AuthenticatedRequest, res: Response): 
   try {
     const familyId = req.user!.familyId;
     const { docId } = req.params;
-    const { category, title, description, accountOrIdentifier, fileName, mimeType, fileData } = req.body;
+    const { category, title, description, accountOrIdentifier, fileName, mimeType, fileData, files } = req.body;
 
     const checkRes = await query(
       'SELECT doc_id FROM expance.tbl_home_documents WHERE doc_id = $1 AND fam_id = $2',
@@ -98,18 +138,39 @@ export const updateDocument = async (req: AuthenticatedRequest, res: Response): 
       return;
     }
 
+    let filesList: Array<{ name: string; mimeType: string; data: string; size?: number }> | null = null;
+    let primaryFile: { name: string; mimeType: string; data: string } | null = null;
+
+    if (files !== undefined && Array.isArray(files)) {
+      filesList = files
+        .filter((f: any) => f && f.data)
+        .map((f: any, idx: number) => ({
+          name: f.name || `file_${idx + 1}`,
+          mimeType: f.mimeType || (f.data.startsWith('data:application/pdf') ? 'application/pdf' : 'image/jpeg'),
+          data: f.data,
+          size: f.size || undefined
+        }));
+      primaryFile = filesList[0] || null;
+    }
+
+    const filesParam = filesList !== null ? JSON.stringify(filesList) : null;
+    const primaryName = primaryFile ? primaryFile.name : (fileName !== undefined ? fileName : null);
+    const primaryMime = primaryFile ? primaryFile.mimeType : (mimeType !== undefined ? mimeType : null);
+    const primaryData = primaryFile ? primaryFile.data : (fileData !== undefined ? fileData : null);
+
     await query(
       `UPDATE expance.tbl_home_documents SET
         category = COALESCE($1, category),
         title = COALESCE($2, title),
         description = COALESCE($3, description),
         account_or_identifier = COALESCE($4, account_or_identifier),
-        file_name = CASE WHEN $5 IS NOT NULL THEN $5 ELSE file_name END,
-        mime_type = CASE WHEN $6 IS NOT NULL THEN $6 ELSE mime_type END,
-        file_data = CASE WHEN $7 IS NOT NULL THEN $7 ELSE file_data END,
+        file_name = CASE WHEN $5::text IS NOT NULL OR $8::jsonb IS NOT NULL THEN $5 ELSE file_name END,
+        mime_type = CASE WHEN $6::text IS NOT NULL OR $8::jsonb IS NOT NULL THEN $6 ELSE mime_type END,
+        file_data = CASE WHEN $7::text IS NOT NULL OR $8::jsonb IS NOT NULL THEN $7 ELSE file_data END,
+        files = CASE WHEN $8::jsonb IS NOT NULL THEN $8::jsonb ELSE files END,
         updated_at = CURRENT_TIMESTAMP
-       WHERE doc_id = $8`,
-      [category, title, description, accountOrIdentifier, fileName, mimeType, fileData, Number(docId)]
+       WHERE doc_id = $9`,
+      [category, title, description, accountOrIdentifier, primaryName, primaryMime, primaryData, filesParam, Number(docId)]
     );
 
     res.json({ success: true, message: 'Document updated successfully.' });

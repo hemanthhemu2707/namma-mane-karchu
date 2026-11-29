@@ -1,10 +1,37 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../api/client';
-import { FolderLock, Plus, Zap, FileText, Droplet, ShieldCheck, Copy, Download, Trash2, Check, UploadCloud, Calendar, Tag, ArrowRight } from 'lucide-react';
+import {
+  FolderLock,
+  Plus,
+  Zap,
+  FileText,
+  Droplet,
+  ShieldCheck,
+  Copy,
+  Download,
+  Trash2,
+  Check,
+  UploadCloud,
+  Tag,
+  Paperclip,
+  X,
+  File,
+  Eye,
+  ExternalLink,
+  ChevronRight,
+  Maximize2
+} from 'lucide-react';
 import { BottomSheet } from '../components/BottomSheet';
 import { ReachableSelect, ReachableOption } from '../components/ReachableSelect';
 import { AppLoader } from '../components/AppLoader';
+
+export interface VaultFileItem {
+  name: string;
+  mimeType: string;
+  data: string;
+  size?: number;
+}
 
 export const VaultView: React.FC = () => {
   const { family } = useAuth();
@@ -21,12 +48,13 @@ export const VaultView: React.FC = () => {
   const [newIdentifier, setNewIdentifier] = useState<string>('');
   const [newDocDate, setNewDocDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [newDescription, setNewDescription] = useState<string>('');
-  const [newFileData, setNewFileData] = useState<string>('');
-  const [newFileName, setNewFileName] = useState<string>('');
+  const [newFiles, setNewFiles] = useState<VaultFileItem[]>([]);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   // Inspector State
   const [inspectedDoc, setInspectedDoc] = useState<any>(null);
+  const [isUpdatingFiles, setIsUpdatingFiles] = useState<boolean>(false);
+  const [lightboxImage, setLightboxImage] = useState<{ src: string; title: string } | null>(null);
 
   const loadDocuments = async () => {
     try {
@@ -49,16 +77,97 @@ export const VaultView: React.FC = () => {
     loadDocuments();
   }, [categoryFilter]);
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setNewFileName(file.name);
+  const formatFileSize = (bytes?: number) => {
+    if (!bytes) return '';
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
+
+  const readFileAsVaultItem = (file: File): Promise<VaultFileItem> => {
+    return new Promise((resolve) => {
+      const isImage = file.type.startsWith('image/');
       const reader = new FileReader();
-      reader.onloadend = () => {
-        setNewFileData(reader.result as string);
-      };
-      reader.readAsDataURL(file);
+
+      if (isImage) {
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 1600;
+            let width = img.width;
+            let height = img.height;
+            if (width > maxDim || height > maxDim) {
+              if (width > height) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+              } else {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+              ctx.drawImage(img, 0, 0, width, height);
+              const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+              resolve({
+                name: file.name,
+                mimeType: 'image/jpeg',
+                data: dataUrl,
+                size: Math.round((dataUrl.length * 3) / 4)
+              });
+              return;
+            }
+            resolve({
+              name: file.name,
+              mimeType: file.type || 'image/jpeg',
+              data: e.target?.result as string,
+              size: file.size
+            });
+          };
+          img.onerror = () => {
+            resolve({
+              name: file.name,
+              mimeType: file.type || 'image/jpeg',
+              data: e.target?.result as string,
+              size: file.size
+            });
+          };
+          img.src = e.target?.result as string;
+        };
+        reader.readAsDataURL(file);
+      } else {
+        reader.onload = (e) => {
+          resolve({
+            name: file.name,
+            mimeType: file.type || 'application/pdf',
+            data: e.target?.result as string,
+            size: file.size
+          });
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+  };
+
+  const handleMultipleFilesUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selectedFiles = e.target.files;
+    if (!selectedFiles || selectedFiles.length === 0) return;
+
+    const filePromises: Promise<VaultFileItem>[] = [];
+    for (let i = 0; i < selectedFiles.length; i++) {
+      filePromises.push(readFileAsVaultItem(selectedFiles[i]));
     }
+
+    const loaded = await Promise.all(filePromises);
+    setNewFiles((prev) => [...prev, ...loaded]);
+    e.target.value = '';
+  };
+
+  const handleRemoveNewFile = (index: number) => {
+    setNewFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
   const handleCreateDocument = async (e: React.FormEvent) => {
@@ -72,22 +181,71 @@ export const VaultView: React.FC = () => {
         title: newTitle.trim(),
         accountOrIdentifier: newIdentifier.trim(),
         description: newDescription.trim() ? `${newDescription.trim()} (Date: ${newDocDate})` : `Date: ${newDocDate}`,
-        fileName: newFileName || null,
-        mimeType: newFileData.startsWith('data:application/pdf') ? 'application/pdf' : 'image/jpeg',
-        fileData: newFileData || null
+        files: newFiles,
+        fileName: newFiles[0]?.name || null,
+        mimeType: newFiles[0]?.mimeType || null,
+        fileData: newFiles[0]?.data || null
       });
 
       setShowAddModal(false);
       setNewTitle('');
       setNewIdentifier('');
       setNewDescription('');
-      setNewFileData('');
-      setNewFileName('');
+      setNewFiles([]);
       loadDocuments();
     } catch (err) {
       console.error('Failed to create document:', err);
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleAddFilesToExistingDoc = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selectedFiles = e.target.files;
+    if (!selectedFiles || selectedFiles.length === 0 || !inspectedDoc) return;
+
+    try {
+      setIsUpdatingFiles(true);
+      const filePromises: Promise<VaultFileItem>[] = [];
+      for (let i = 0; i < selectedFiles.length; i++) {
+        filePromises.push(readFileAsVaultItem(selectedFiles[i]));
+      }
+      const newItems = await Promise.all(filePromises);
+      const existingFiles: VaultFileItem[] = inspectedDoc.files || [];
+      const updatedFiles = [...existingFiles, ...newItems];
+
+      await api.updateDocument(inspectedDoc.docId, {
+        files: updatedFiles
+      });
+
+      const updatedDoc = { ...inspectedDoc, files: updatedFiles };
+      setInspectedDoc(updatedDoc);
+      loadDocuments();
+    } catch (err) {
+      console.error('Failed to attach files:', err);
+    } finally {
+      setIsUpdatingFiles(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleRemoveFileFromExistingDoc = async (fileIndex: number) => {
+    if (!inspectedDoc) return;
+    const existingFiles: VaultFileItem[] = inspectedDoc.files || [];
+    const updatedFiles = existingFiles.filter((_, i) => i !== fileIndex);
+
+    try {
+      setIsUpdatingFiles(true);
+      await api.updateDocument(inspectedDoc.docId, {
+        files: updatedFiles
+      });
+      const updatedDoc = { ...inspectedDoc, files: updatedFiles };
+      setInspectedDoc(updatedDoc);
+      loadDocuments();
+    } catch (err) {
+      console.error('Failed to remove file from document:', err);
+    } finally {
+      setIsUpdatingFiles(false);
     }
   };
 
@@ -184,7 +342,10 @@ export const VaultView: React.FC = () => {
         </div>
 
         <button
-          onClick={() => setShowAddModal(true)}
+          onClick={() => {
+            setNewFiles([]);
+            setShowAddModal(true);
+          }}
           className="btn-primary"
           style={{ minHeight: 38, padding: '0 14px', fontSize: 13, whiteSpace: 'nowrap', flexShrink: 0 }}
         >
@@ -274,7 +435,10 @@ export const VaultView: React.FC = () => {
           <FolderLock size={36} color="var(--text-tertiary)" style={{ margin: '0 auto 8px auto' }} />
           <p style={{ fontSize: 14 }}>No documents stored in this category yet.</p>
           <button
-            onClick={() => setShowAddModal(true)}
+            onClick={() => {
+              setNewFiles([]);
+              setShowAddModal(true);
+            }}
             style={{
               marginTop: 10,
               color: 'var(--primary)',
@@ -290,66 +454,82 @@ export const VaultView: React.FC = () => {
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {documents.map((doc) => (
-            <div
-              key={doc.docId}
-              onClick={() => setInspectedDoc(doc)}
-              style={{
-                background: 'var(--bg-card)',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: 'var(--radius-lg)',
-                padding: '14px 16px',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                boxShadow: 'var(--shadow-sm)',
-                transition: 'transform var(--transition-fast)'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <div
-                  style={{
-                    width: 42,
-                    height: 42,
-                    borderRadius: 12,
-                    background: 'var(--bg-app)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    border: '1px solid var(--border-subtle)',
-                    flexShrink: 0
-                  }}
-                >
-                  {getDocCategoryIcon(doc.category)}
-                </div>
-                <div>
-                  <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>
-                    {doc.title}
-                  </div>
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
-                    {doc.accountOrIdentifier ? `#${doc.accountOrIdentifier} • ` : ''}
-                    {doc.category.replace(/_/g, ' ')}
-                  </div>
-                </div>
-              </div>
+          {documents.map((doc) => {
+            const filesCount = Array.isArray(doc.files) && doc.files.length > 0
+              ? doc.files.length
+              : (doc.fileData ? 1 : 0);
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                {doc.fileData && (
-                  <span className="badge badge-primary">
-                    FILE
+            return (
+              <div
+                key={doc.docId}
+                onClick={() => setInspectedDoc(doc)}
+                style={{
+                  background: 'var(--bg-card)',
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: 'var(--radius-lg)',
+                  padding: '14px 16px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  boxShadow: 'var(--shadow-sm)',
+                  transition: 'transform var(--transition-fast)'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <div
+                    style={{
+                      width: 42,
+                      height: 42,
+                      borderRadius: 12,
+                      background: 'var(--bg-app)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      border: '1px solid var(--border-subtle)',
+                      flexShrink: 0
+                    }}
+                  >
+                    {getDocCategoryIcon(doc.category)}
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>
+                      {doc.title}
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+                      {doc.accountOrIdentifier ? `#${doc.accountOrIdentifier} • ` : ''}
+                      {doc.category.replace(/_/g, ' ')}
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  {filesCount > 0 && (
+                    <span
+                      className="badge badge-primary"
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        fontSize: 11,
+                        padding: '4px 8px'
+                      }}
+                    >
+                      <Paperclip size={12} />
+                      <span>{filesCount === 1 ? '1 File' : `${filesCount} Files`}</span>
+                    </span>
+                  )}
+                  <span style={{ fontSize: 12, color: 'var(--primary)', fontWeight: 600 }}>
+                    View ›
                   </span>
-                )}
-                <span style={{ fontSize: 12, color: 'var(--primary)', fontWeight: 600 }}>
-                  View ›
-                </span>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
-      {/* Add Document Bottom Sheet with Mobile-Optimized Date Grid */}
+      {/* Add Document Bottom Sheet with Multi-File Upload Dropzone */}
       <BottomSheet
         isOpen={showAddModal}
         onClose={() => setShowAddModal(false)}
@@ -378,7 +558,7 @@ export const VaultView: React.FC = () => {
             />
           </div>
 
-          {/* Standardized Date and Identifier Grid */}
+          {/* Date and Identifier Grid */}
           <div className="date-field-grid">
             <div className="input-group">
               <label className="input-label">Document Date</label>
@@ -403,9 +583,19 @@ export const VaultView: React.FC = () => {
             </div>
           </div>
 
-          {/* Custom File Upload Dropzone */}
+          {/* Multi-File Upload Dropzone */}
           <div className="input-group">
-            <label className="input-label">Upload File (Image or PDF)</label>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <label className="input-label" style={{ margin: 0 }}>
+                Attach Files (Multiple Images or PDFs)
+              </label>
+              {newFiles.length > 0 && (
+                <span style={{ fontSize: 12, color: 'var(--primary)', fontWeight: 600 }}>
+                  {newFiles.length} {newFiles.length === 1 ? 'file' : 'files'} selected
+                </span>
+              )}
+            </div>
+
             <div
               style={{
                 border: '2px dashed var(--border-subtle)',
@@ -419,8 +609,9 @@ export const VaultView: React.FC = () => {
             >
               <input
                 type="file"
+                multiple
                 accept="image/*,application/pdf"
-                onChange={handleFileUpload}
+                onChange={handleMultipleFilesUpload}
                 style={{
                   position: 'absolute',
                   inset: 0,
@@ -432,12 +623,97 @@ export const VaultView: React.FC = () => {
               />
               <UploadCloud size={28} color="var(--primary)" style={{ margin: '0 auto 6px auto' }} />
               <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>
-                {newFileName ? newFileName : 'Tap to select document file'}
+                {newFiles.length > 0 ? '+ Tap to add more files' : 'Tap to select document files'}
               </div>
               <span style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 2, display: 'block' }}>
-                Supports PDF, JPG, PNG up to 10MB
+                Select multiple photos or PDFs (up to 10MB per file)
               </span>
             </div>
+
+            {/* Staged Files Preview List */}
+            {newFiles.length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 10 }}>
+                {newFiles.map((file, idx) => {
+                  const isImg = file.mimeType.startsWith('image/');
+                  return (
+                    <div
+                      key={`staged_${idx}`}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '8px 12px',
+                        background: 'var(--bg-card)',
+                        border: '1px solid var(--border-subtle)',
+                        borderRadius: 10,
+                        fontSize: 12
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+                        {isImg ? (
+                          <img
+                            src={file.data}
+                            alt="preview"
+                            style={{ width: 36, height: 36, borderRadius: 6, objectFit: 'cover', flexShrink: 0 }}
+                          />
+                        ) : (
+                          <div
+                            style={{
+                              width: 36,
+                              height: 36,
+                              borderRadius: 6,
+                              background: '#EF44441A',
+                              color: '#EF4444',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0
+                            }}
+                          >
+                            <FileText size={18} />
+                          </div>
+                        )}
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div
+                            style={{
+                              fontWeight: 600,
+                              color: 'var(--text-primary)',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis'
+                            }}
+                          >
+                            {file.name}
+                          </div>
+                          <span style={{ color: 'var(--text-secondary)', fontSize: 11 }}>
+                            {isImg ? 'Photo' : 'PDF'} {file.size ? `• ${formatFileSize(file.size)}` : ''}
+                          </span>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveNewFile(idx)}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          color: 'var(--text-tertiary)',
+                          cursor: 'pointer',
+                          padding: 6,
+                          borderRadius: 6,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center'
+                        }}
+                        title="Remove file"
+                      >
+                        <X size={16} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <div className="input-group">
@@ -458,7 +734,9 @@ export const VaultView: React.FC = () => {
             disabled={isSubmitting}
             style={{ width: '100%', marginTop: 6 }}
           >
-            {isSubmitting ? 'Saving Document...' : 'Save to Vault'}
+            {isSubmitting
+              ? 'Saving Document...'
+              : `Save to Vault ${newFiles.length > 0 ? `(${newFiles.length} ${newFiles.length === 1 ? 'file' : 'files'})` : ''}`}
           </button>
         </form>
       </BottomSheet>
@@ -494,35 +772,243 @@ export const VaultView: React.FC = () => {
                 <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
                   Notes & Details
                 </span>
-                <p style={{ fontSize: 13, color: 'var(--text-primary)', background: 'var(--bg-app)', padding: 12, borderRadius: 10, border: '1px solid var(--border-subtle)' }}>
+                <p style={{ fontSize: 13, color: 'var(--text-primary)', background: 'var(--bg-app)', padding: 12, borderRadius: 10, border: '1px solid var(--border-subtle)', whiteSpace: 'pre-wrap', margin: 0 }}>
                   {inspectedDoc.description}
                 </p>
               </div>
             )}
 
-            {/* Attached File Preview / Download */}
-            {inspectedDoc.fileData && (
-              <div>
-                <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>
-                  Attached File
+            {/* Attached Files Section (Multiple Files Supported) */}
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <Paperclip size={15} color="var(--primary)" />
+                  <span>
+                    Attached Files ({Array.isArray(inspectedDoc.files) ? inspectedDoc.files.length : (inspectedDoc.fileData ? 1 : 0)})
+                  </span>
                 </span>
-                {inspectedDoc.fileData.startsWith('data:image') ? (
-                  <div style={{ textAlign: 'center', background: 'var(--bg-app)', padding: 10, borderRadius: 12, border: '1px solid var(--border-subtle)' }}>
-                    <img src={inspectedDoc.fileData} alt="Document" style={{ maxHeight: 220, borderRadius: 8, maxWidth: '100%' }} />
-                  </div>
-                ) : (
-                  <a
-                    href={inspectedDoc.fileData}
-                    download={inspectedDoc.fileName || 'document.pdf'}
-                    className="btn-secondary"
-                    style={{ textDecoration: 'none', width: '100%' }}
-                  >
-                    <Download size={16} />
-                    <span>Download PDF ({inspectedDoc.fileName || 'document.pdf'})</span>
-                  </a>
-                )}
+
+                {/* Attach More Files Input Button */}
+                <label
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                    fontSize: 12,
+                    color: 'var(--primary)',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    padding: '4px 8px',
+                    borderRadius: 8,
+                    background: 'var(--bg-app)',
+                    border: '1px solid var(--border-subtle)'
+                  }}
+                >
+                  <Plus size={13} />
+                  <span>{isUpdatingFiles ? 'Attaching...' : 'Add File'}</span>
+                  <input
+                    type="file"
+                    multiple
+                    accept="image/*,application/pdf"
+                    onChange={handleAddFilesToExistingDoc}
+                    disabled={isUpdatingFiles}
+                    style={{ display: 'none' }}
+                  />
+                </label>
               </div>
-            )}
+
+              {/* Files Cards */}
+              {(() => {
+                const filesList: VaultFileItem[] = Array.isArray(inspectedDoc.files) && inspectedDoc.files.length > 0
+                  ? inspectedDoc.files
+                  : (inspectedDoc.fileData ? [{
+                      name: inspectedDoc.fileName || 'document',
+                      mimeType: inspectedDoc.mimeType || 'image/jpeg',
+                      data: inspectedDoc.fileData
+                    }] : []);
+
+                if (filesList.length === 0) {
+                  return (
+                    <div style={{ padding: '16px', background: 'var(--bg-app)', borderRadius: 12, textAlign: 'center', border: '1px dashed var(--border-subtle)' }}>
+                      <span style={{ fontSize: 13, color: 'var(--text-tertiary)' }}>No files attached to this document yet.</span>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {filesList.map((file, idx) => {
+                      const isImg = file.mimeType?.startsWith('image/') || file.data?.startsWith('data:image');
+
+                      return (
+                        <div
+                          key={`file_card_${idx}`}
+                          style={{
+                            background: 'var(--bg-app)',
+                            border: '1px solid var(--border-subtle)',
+                            borderRadius: 12,
+                            padding: 12,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 10
+                          }}
+                        >
+                          {/* File header row */}
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
+                              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-tertiary)' }}>
+                                #{idx + 1}
+                              </span>
+                              <div
+                                style={{
+                                  fontSize: 13,
+                                  fontWeight: 600,
+                                  color: 'var(--text-primary)',
+                                  whiteSpace: 'nowrap',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis'
+                                }}
+                              >
+                                {file.name || `File ${idx + 1}`}
+                              </div>
+                            </div>
+
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              {/* Download link */}
+                              <a
+                                href={file.data}
+                                download={file.name || `document_${idx + 1}`}
+                                className="btn-secondary"
+                                style={{
+                                  minHeight: 30,
+                                  padding: '0 8px',
+                                  fontSize: 11,
+                                  textDecoration: 'none',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 4
+                                }}
+                                title="Download File"
+                              >
+                                <Download size={13} />
+                                <span>Save</span>
+                              </a>
+
+                              {/* Remove individual file */}
+                              {filesList.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveFileFromExistingDoc(idx)}
+                                  disabled={isUpdatingFiles}
+                                  style={{
+                                    background: 'none',
+                                    border: 'none',
+                                    color: 'var(--error-text)',
+                                    cursor: 'pointer',
+                                    padding: 4,
+                                    borderRadius: 6,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center'
+                                  }}
+                                  title="Remove this file"
+                                >
+                                  <X size={15} />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Preview container */}
+                          {isImg ? (
+                            <div
+                              onClick={() => setLightboxImage({ src: file.data, title: file.name || `Document ${idx + 1}` })}
+                              style={{
+                                textAlign: 'center',
+                                background: 'var(--bg-card)',
+                                padding: 8,
+                                borderRadius: 8,
+                                cursor: 'zoom-in',
+                                position: 'relative'
+                              }}
+                            >
+                              <img
+                                src={file.data}
+                                alt={file.name || 'document'}
+                                style={{
+                                  maxHeight: 200,
+                                  borderRadius: 6,
+                                  maxWidth: '100%',
+                                  objectFit: 'contain'
+                                }}
+                              />
+                              <div
+                                style={{
+                                  position: 'absolute',
+                                  bottom: 12,
+                                  right: 12,
+                                  background: 'rgba(0,0,0,0.65)',
+                                  color: '#fff',
+                                  borderRadius: 6,
+                                  padding: '3px 8px',
+                                  fontSize: 11,
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: 4
+                                }}
+                              >
+                                <Maximize2 size={11} />
+                                <span>Tap to expand</span>
+                              </div>
+                            </div>
+                          ) : (
+                            <div
+                              style={{
+                                padding: 12,
+                                background: 'var(--bg-card)',
+                                borderRadius: 8,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between'
+                              }}
+                            >
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                <div style={{ width: 36, height: 36, borderRadius: 8, background: '#EF44441A', color: '#EF4444', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                  <FileText size={18} />
+                                </div>
+                                <div>
+                                  <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', display: 'block' }}>PDF Document</span>
+                                  <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Ready for view or download</span>
+                                </div>
+                              </div>
+
+                              <a
+                                href={file.data}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="btn-secondary"
+                                style={{
+                                  minHeight: 34,
+                                  padding: '0 12px',
+                                  fontSize: 12,
+                                  textDecoration: 'none',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 6
+                                }}
+                              >
+                                <ExternalLink size={14} />
+                                <span>Open PDF</span>
+                              </a>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+            </div>
 
             <button
               onClick={() => handleDeleteDocument(inspectedDoc.docId)}
@@ -544,11 +1030,81 @@ export const VaultView: React.FC = () => {
               }}
             >
               <Trash2 size={16} />
-              <span>Delete Document</span>
+              <span>Delete Entire Document</span>
             </button>
           </div>
         )}
       </BottomSheet>
+
+      {/* Lightbox / Full-Screen Image Preview Modal */}
+      {lightboxImage && (
+        <div
+          onClick={() => setLightboxImage(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 9999,
+            background: 'rgba(0, 0, 0, 0.92)',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'center',
+            alignItems: 'center',
+            padding: 16
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              position: 'relative',
+              maxWidth: '100%',
+              maxHeight: '90vh',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center'
+            }}
+          >
+            <div
+              style={{
+                width: '100%',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 10,
+                color: '#fff'
+              }}
+            >
+              <span style={{ fontSize: 14, fontWeight: 600 }}>{lightboxImage.title}</span>
+              <button
+                onClick={() => setLightboxImage(null)}
+                style={{
+                  background: 'rgba(255, 255, 255, 0.2)',
+                  border: 'none',
+                  color: '#fff',
+                  borderRadius: '50%',
+                  width: 32,
+                  height: 32,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <img
+              src={lightboxImage.src}
+              alt={lightboxImage.title}
+              style={{
+                maxWidth: '100%',
+                maxHeight: '80vh',
+                borderRadius: 8,
+                objectFit: 'contain'
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };
