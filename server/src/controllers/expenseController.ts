@@ -80,7 +80,8 @@ export const getExpenses = async (req: AuthenticatedRequest, res: Response): Pro
       forUserId,
       search,
       page = 1,
-      limit = 50
+      limit = 50,
+      sortBy
     } = req.query;
 
     const conditions: string[] = ['m.e_fam_id = $1', 'm.is_active = 1'];
@@ -137,6 +138,12 @@ export const getExpenses = async (req: AuthenticatedRequest, res: Response): Pro
     const totalCount = parseInt(countRes.rows[0].count, 10);
     const totalAmount = parseFloat(countRes.rows[0].total_amount);
 
+    const sortClause = (sortBy === 'created' || sortBy === 'createdAt' || sortBy === 'recent')
+      ? 'ORDER BY COALESCE(m.e_entry_date, m.e_date) DESC, m.expense_id DESC'
+      : (sortBy === 'oldest'
+        ? 'ORDER BY m.e_date ASC, m.expense_id ASC'
+        : 'ORDER BY m.e_date DESC, m.expense_id DESC');
+
     // Get paginated expenses
     const listSql = `
       SELECT m.expense_id as id, m.e_date as date, m.e_price as price,
@@ -149,7 +156,7 @@ export const getExpenses = async (req: AuthenticatedRequest, res: Response): Pro
       JOIN expance.tbluser u ON m.e_us_id = u.us_id
       JOIN expance.tblexpencecategory c ON m.e_catergory_id = c.exp_id
       WHERE ${conditions.join(' AND ')}
-      ORDER BY m.e_date DESC, m.expense_id DESC
+      ${sortClause}
       LIMIT $${pIdx++} OFFSET $${pIdx++}
     `;
     params.push(pageLimit, offset);
@@ -679,17 +686,18 @@ export const getDashboardMetrics = async (req: AuthenticatedRequest, res: Respon
          ORDER BY "totalAmount" DESC`,
         [familyId, cycleStart, cycleEnd]
       ),
-      // Recent 5 Expenses
+      // Recent 5 Expenses (sorted by created date so newly entered expenses appear immediately)
       query(
         `SELECT m.expense_id as id, m.e_date as date, m.e_price as price,
                 m.e_us_id as "userId", u.us_name as "userName",
                 m.e_catergory_id as "categoryId", c.exp_name as "categoryName",
-                m.exp_name as name, m.e_desc as description
+                m.exp_name as name, m.e_desc as description,
+                m.e_entry_date as "entryDate"
          FROM expance.tblexpencemaster m
          JOIN expance.tbluser u ON m.e_us_id = u.us_id
          JOIN expance.tblexpencecategory c ON m.e_catergory_id = c.exp_id
          WHERE m.e_fam_id = $1 AND m.is_active = 1
-         ORDER BY m.e_date DESC, m.expense_id DESC
+         ORDER BY COALESCE(m.e_entry_date, m.e_date) DESC, m.expense_id DESC
          LIMIT 5`,
         [familyId]
       ),

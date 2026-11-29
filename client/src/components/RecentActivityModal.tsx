@@ -57,7 +57,7 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
     try {
       setLoading(true);
       const [expRes, settleRes] = await Promise.all([
-        api.getExpenses({ page: 1, limit: 5 }).catch(() => ({ success: false, expenses: [] })),
+        api.getExpenses({ page: 1, limit: 5, sortBy: 'created' }).catch(() => ({ success: false, expenses: [] })),
         api.getSettlementReport().catch(() => null)
       ]);
 

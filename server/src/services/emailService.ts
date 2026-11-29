@@ -314,7 +314,7 @@ export async function sendDailyStatementEmail(params: DailyDigestParams): Promis
          LEFT JOIN expance.tbluser u ON m.e_us_id = u.us_id
          LEFT JOIN expance.tblexpencecategory c ON m.e_catergory_id = c.exp_id
          WHERE m.e_fam_id = $1 AND m.is_active = 1
-         ORDER BY m.e_date DESC, m.expense_id DESC
+         ORDER BY COALESCE(m.e_entry_date, m.e_date) DESC, m.expense_id DESC
          LIMIT 5`,
         [familyId]
       ),
