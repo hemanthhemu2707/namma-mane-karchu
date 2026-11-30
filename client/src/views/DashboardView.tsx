@@ -37,11 +37,17 @@ import {
   RotateCw,
   RefreshCw,
   Sliders,
-  ShoppingBag
+  ShoppingBag,
+  CalendarClock,
+  Coins,
+  Compass
 } from 'lucide-react';
 import { ReceiptShareModal } from '../components/ReceiptShareModal';
 import { CategoryIconBadge } from '../utils/categoryIcons';
 import { AppLoader } from '../components/AppLoader';
+import { RecurringBillsModal } from '../components/RecurringBillsModal';
+import { SavingsPotModal } from '../components/SavingsPotModal';
+import { TripsEventsModal } from '../components/TripsEventsModal';
 
 interface DashboardViewProps {
   onOpenAddExpense: () => void;
@@ -77,6 +83,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [trendGranularity, setTrendGranularity] = useState<'MONTHLY' | 'QUARTERLY'>('MONTHLY');
   const [trendsData, setTrendsData] = useState<any>(null);
   const [trendsLoading, setTrendsLoading] = useState<boolean>(false);
+
+  // Smart Household Hub Modals
+  const [showRecurringModal, setShowRecurringModal] = useState<boolean>(false);
+  const [showSavingsModal, setShowSavingsModal] = useState<boolean>(false);
+  const [showTripsModal, setShowTripsModal] = useState<boolean>(false);
   const [hoveredBarIndex, setHoveredBarIndex] = useState<number | null>(null);
 
   const toggleHomeExpanded = () => {
@@ -442,6 +453,89 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         >
           <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--primary)', display: 'inline-block', flexShrink: 0 }} />
           <span style={{ whiteSpace: 'nowrap' }}>ACTIVE CYCLE</span>
+        </div>
+      </div>
+
+      {/* Smart Household Hub: Standing Bills / Rent Radar, Savings Pot (Gullak), Trips & Events */}
+      <div className="fintech-card" style={{ padding: 14 }}>
+        <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: 10 }}>
+          Smart Household Hub
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+          {/* Bill Radar */}
+          <button
+            type="button"
+            onClick={() => setShowRecurringModal(true)}
+            style={{
+              background: 'var(--bg-app)',
+              border: '1px solid var(--border-subtle)',
+              borderRadius: 12,
+              padding: '12px 6px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              cursor: 'pointer',
+              textAlign: 'center'
+            }}
+          >
+            <div style={{ width: 36, height: 36, borderRadius: 10, background: '#EDE9FE', color: '#7C3AED', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <CalendarClock size={18} />
+            </div>
+            <strong style={{ fontSize: 12, color: 'var(--text-primary)' }}>Bill Radar</strong>
+            <span style={{ fontSize: 10, color: 'var(--text-secondary)' }}>Rent & Standing</span>
+          </button>
+
+          {/* Gullak Pot */}
+          <button
+            type="button"
+            onClick={() => setShowSavingsModal(true)}
+            style={{
+              background: 'var(--bg-app)',
+              border: '1px solid var(--border-subtle)',
+              borderRadius: 12,
+              padding: '12px 6px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              cursor: 'pointer',
+              textAlign: 'center'
+            }}
+          >
+            <div style={{ width: 36, height: 36, borderRadius: 10, background: '#FEF3C7', color: '#D97706', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Coins size={18} />
+            </div>
+            <strong style={{ fontSize: 12, color: 'var(--text-primary)' }}>Gullak Pot</strong>
+            <span style={{ fontSize: 10, color: 'var(--text-secondary)' }}>Shared Savings</span>
+          </button>
+
+          {/* Trips & Events */}
+          <button
+            type="button"
+            onClick={() => setShowTripsModal(true)}
+            style={{
+              background: 'var(--bg-app)',
+              border: '1px solid var(--border-subtle)',
+              borderRadius: 12,
+              padding: '12px 6px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              cursor: 'pointer',
+              textAlign: 'center'
+            }}
+          >
+            <div style={{ width: 36, height: 36, borderRadius: 10, background: '#E0F2FE', color: '#0284C7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Compass size={18} />
+            </div>
+            <strong style={{ fontSize: 12, color: 'var(--text-primary)' }}>Trips & Events</strong>
+            <span style={{ fontSize: 10, color: 'var(--text-secondary)' }}>Outing Splits</span>
+          </button>
         </div>
       </div>
 
@@ -1215,9 +1309,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <CategoryIconBadge categoryName={c.categoryName} size={15} badgeSize={26} />
                     <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{c.categoryName}</span>
                   </div>
-                  <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
-                    {formatCurrencyINR(c.amount)} ({c.percentage}%)
-                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    {c.isOverspent && (
+                      <span style={{ fontSize: 10, background: '#FEE2E2', color: '#EF4444', padding: '1px 5px', borderRadius: 4, fontWeight: 700 }}>
+                        Over by {formatCurrencyINR(c.overspentAmount)}
+                      </span>
+                    )}
+                    <span style={{ fontWeight: 700, color: c.isOverspent ? '#EF4444' : 'var(--text-primary)' }}>
+                      {formatCurrencyINR(c.totalAmount || c.amount)}
+                      {c.budgetCeiling > 0 ? ` / ${formatCurrencyINR(c.budgetCeiling)}` : ` (${c.percentage}%)`}
+                    </span>
+                  </div>
                 </div>
                 <div
                   style={{
@@ -1230,9 +1332,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 >
                   <div
                     style={{
-                      width: `${Math.min(c.percentage, 100)}%`,
+                      width: `${Math.min(c.budgetCeiling > 0 ? c.budgetPercentage : c.percentage, 100)}%`,
                       height: '100%',
-                      background: 'linear-gradient(90deg, var(--primary) 0%, var(--primary-light, #7C3AED) 100%)',
+                      background: c.isOverspent
+                        ? 'linear-gradient(90deg, #EF4444 0%, #DC2626 100%)'
+                        : c.budgetCeiling > 0 && c.budgetPercentage > 75
+                        ? 'linear-gradient(90deg, #F59E0B 0%, #D97706 100%)'
+                        : 'linear-gradient(90deg, var(--primary) 0%, var(--primary-light, #7C3AED) 100%)',
                       borderRadius: 3
                     }}
                   />
@@ -2019,6 +2125,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         onClose={() => setSelectedReceipt(null)}
         expense={selectedReceipt}
         familyName={family?.name}
+      />
+
+      {/* 1. Recurring Standing Bills & Rent Auto-Scheduler Modal */}
+      <RecurringBillsModal
+        isOpen={showRecurringModal}
+        onClose={() => setShowRecurringModal(false)}
+        onExpenseCreated={() => loadData()}
+      />
+
+      {/* 2. Household Savings Pot (Gullak) Modal */}
+      <SavingsPotModal
+        isOpen={showSavingsModal}
+        onClose={() => setShowSavingsModal(false)}
+      />
+
+      {/* 3. Trips & Events Sub-Ledger Modal */}
+      <TripsEventsModal
+        isOpen={showTripsModal}
+        onClose={() => setShowTripsModal(false)}
+        onSelectTripFilter={() => {
+          setCurrentTab('ledger');
+        }}
       />
     </div>
   );

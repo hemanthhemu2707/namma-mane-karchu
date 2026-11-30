@@ -69,6 +69,26 @@ import {
   checkSubscriptionStatus,
   sendTestPush
 } from './controllers/pushController';
+import {
+  getRecurringBills,
+  createRecurringBill,
+  updateRecurringBill,
+  deleteRecurringBill,
+  postRecurringBillNow
+} from './controllers/recurringBillsController';
+import {
+  getSavingsPots,
+  createSavingsPot,
+  contributeToPot,
+  deleteSavingsPot
+} from './controllers/savingsPotController';
+import {
+  getTrips,
+  createTrip,
+  getTripDetails,
+  settleTrip,
+  deleteTrip
+} from './controllers/tripController';
 import { requireAuth, requireAdmin } from './middleware/authMiddleware';
 import { requestPasswordReset, resetPassword } from './controllers/passwordResetController';
 import { initEmailDigestScheduler } from './services/emailService';
@@ -180,6 +200,26 @@ apiRouter.post('/push/subscribe', requireAuth, subscribePush);
 apiRouter.post('/push/unsubscribe', requireAuth, unsubscribePush);
 apiRouter.get('/push/status', requireAuth, checkSubscriptionStatus);
 apiRouter.post('/push/test', requireAuth, sendTestPush);
+
+// Recurring Standing Bills & Rent Auto-Scheduler
+apiRouter.get('/recurring-bills', requireAuth, getRecurringBills);
+apiRouter.post('/recurring-bills', requireAuth, createRecurringBill);
+apiRouter.put('/recurring-bills/:id', requireAuth, updateRecurringBill);
+apiRouter.delete('/recurring-bills/:id', requireAuth, deleteRecurringBill);
+apiRouter.post('/recurring-bills/:id/post-now', requireAuth, postRecurringBillNow);
+
+// Household Savings Pot (Gullak)
+apiRouter.get('/savings-pots', requireAuth, getSavingsPots);
+apiRouter.post('/savings-pots', requireAuth, createSavingsPot);
+apiRouter.post('/savings-pots/:id/contribute', requireAuth, contributeToPot);
+apiRouter.delete('/savings-pots/:id', requireAuth, deleteSavingsPot);
+
+// Trips & Events Sub-Ledger
+apiRouter.get('/trips', requireAuth, getTrips);
+apiRouter.post('/trips', requireAuth, createTrip);
+apiRouter.get('/trips/:id', requireAuth, getTripDetails);
+apiRouter.post('/trips/:id/settle', requireAuth, settleTrip);
+apiRouter.delete('/trips/:id', requireAuth, deleteTrip);
 
 // Direct Android Standalone APK Download Route
 apiRouter.get('/download/apk', (req: Request, res: Response) => {

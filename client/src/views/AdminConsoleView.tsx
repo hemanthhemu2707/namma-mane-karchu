@@ -145,10 +145,12 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
   const [categories, setCategories] = useState<any[]>([]);
   const [newCatName, setNewCatName] = useState<string>('');
   const [newCatDesc, setNewCatDesc] = useState<string>('');
+  const [newCatBudget, setNewCatBudget] = useState<string>('');
   const [categorySearch, setCategorySearch] = useState<string>('');
   const [editingCategory, setEditingCategory] = useState<any | null>(null);
   const [editCatName, setEditCatName] = useState<string>('');
   const [editCatDesc, setEditCatDesc] = useState<string>('');
+  const [editCatBudget, setEditCatBudget] = useState<string>('');
 
   // Form 5: Alerts - Sub Tabs (Web Push, WhatsApp Web Bot, Email SMTP, Settlement Reminders)
   const [alertsSubTab, setAlertsSubTab] = useState<'PUSH' | 'WHATSAPP' | 'SMTP' | 'REMINDERS'>('PUSH');
@@ -517,9 +519,14 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
     if (!newCatName.trim()) return;
     try {
       setIsSaving(true);
-      await api.createCategory({ name: newCatName.trim(), description: newCatDesc.trim() });
+      await api.createCategory({
+        name: newCatName.trim(),
+        description: newCatDesc.trim(),
+        budgetCeiling: parseFloat(newCatBudget) || 0
+      });
       setNewCatName('');
       setNewCatDesc('');
+      setNewCatBudget('');
       showNotification('Category added successfully!');
       loadAdminData();
     } catch (err: any) {
@@ -536,7 +543,8 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
       setIsSaving(true);
       await api.updateCategory(editingCategory.id, {
         name: editCatName.trim(),
-        description: editCatDesc.trim()
+        description: editCatDesc.trim(),
+        budgetCeiling: parseFloat(editCatBudget) || 0
       });
       showNotification(`Category "${editCatName.trim()}" updated successfully!`);
       setEditingCategory(null);
@@ -1889,6 +1897,18 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
               />
             </div>
 
+            <div className="input-group">
+              <label className="input-label">Monthly Budget Ceiling (₹) (Optional)</label>
+              <input
+                type="number"
+                step="50"
+                className="input-control"
+                value={newCatBudget}
+                onChange={(e) => setNewCatBudget(e.target.value)}
+                placeholder="e.g. 5000 (leaves blank or 0 for no limit)"
+              />
+            </div>
+
             <button
               type="submit"
               className="btn-primary"
@@ -1985,6 +2005,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                           setEditingCategory(c);
                           setEditCatName(c.name);
                           setEditCatDesc(c.description || '');
+                          setEditCatBudget(c.budgetCeiling ? String(c.budgetCeiling) : '');
                         }}
                         style={{
                           width: 36,
@@ -2104,6 +2125,18 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                     value={editCatDesc}
                     onChange={(e) => setEditCatDesc(e.target.value)}
                     placeholder="Brief notes on what belongs in this category"
+                  />
+                </div>
+
+                <div className="input-group">
+                  <label className="input-label">Monthly Budget Ceiling (₹)</label>
+                  <input
+                    type="number"
+                    step="50"
+                    className="input-control"
+                    value={editCatBudget}
+                    onChange={(e) => setEditCatBudget(e.target.value)}
+                    placeholder="0 for no limit"
                   />
                 </div>
 

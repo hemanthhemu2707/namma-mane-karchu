@@ -239,17 +239,19 @@ export const toggleMemberStatus = async (req: AuthenticatedRequest, res: Respons
 // 4. Category Management (Full CRUD: Create, Read, Update, Delete)
 export const createCategory = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    const { name, description } = req.body;
+    const { name, description, budgetCeiling } = req.body;
     if (!name || !name.trim()) {
       res.status(400).json({ success: false, message: 'Category name is required.' });
       return;
     }
 
+    const cleanBudget = parseFloat(String(budgetCeiling)) || 0;
+
     const result = await query(
-      `INSERT INTO expance.tblexpencecategory (exp_name, exp_desc)
-       VALUES ($1, $2)
-       RETURNING exp_id as id, exp_name as name, exp_desc as description`,
-      [name.trim(), description ? description.trim() : '']
+      `INSERT INTO expance.tblexpencecategory (exp_name, exp_desc, budget_ceiling)
+       VALUES ($1, $2, $3)
+       RETURNING exp_id as id, exp_name as name, exp_desc as description, COALESCE(budget_ceiling, 0) as "budgetCeiling"`,
+      [name.trim(), description ? description.trim() : '', cleanBudget]
     );
 
     res.status(201).json({ success: true, category: result.rows[0] });
@@ -262,18 +264,22 @@ export const createCategory = async (req: AuthenticatedRequest, res: Response): 
 export const updateCategory = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
-    const { name, description } = req.body;
+    const { name, description, budgetCeiling } = req.body;
     if (!name || !name.trim()) {
       res.status(400).json({ success: false, message: 'Category name is required.' });
       return;
     }
 
+    const cleanBudget = budgetCeiling !== undefined ? (parseFloat(String(budgetCeiling)) || 0) : null;
+
     const result = await query(
       `UPDATE expance.tblexpencecategory
-       SET exp_name = $1, exp_desc = COALESCE($2, exp_desc)
-       WHERE exp_id = $3
-       RETURNING exp_id as id, exp_name as name, exp_desc as description`,
-      [name.trim(), description !== undefined ? description.trim() : null, id]
+       SET exp_name = $1,
+           exp_desc = COALESCE($2, exp_desc),
+           budget_ceiling = COALESCE($3, budget_ceiling)
+       WHERE exp_id = $4
+       RETURNING exp_id as id, exp_name as name, exp_desc as description, COALESCE(budget_ceiling, 0) as "budgetCeiling"`,
+      [name.trim(), description !== undefined ? description.trim() : null, cleanBudget, id]
     );
 
     if (result.rows.length === 0) {

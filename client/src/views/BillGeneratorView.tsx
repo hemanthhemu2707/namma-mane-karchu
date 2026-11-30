@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { api } from '../api/client';
 import { formatCurrencyINR } from '@family-expense-tracker/shared';
 import { generateBillPdf, getBillPdfBlob, generateBillImageBlob, BillData } from '../utils/billPdfGenerator';
+import { exportBillExcel } from '../utils/excelExporter';
 import { CategoryIconBadge } from '../utils/categoryIcons';
 import { ReachableSelect, ReachableOption } from '../components/ReachableSelect';
 import {
@@ -436,8 +437,8 @@ export const BillGeneratorView: React.FC<BillGeneratorViewProps> = ({ onBackToDa
               </button>
             </div>
 
-            {/* Secondary Action Buttons: Save PDF & Export CSV */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8, marginTop: 8 }}>
+            {/* Secondary Action Buttons: Save PDF, Export Excel, Export CSV */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginTop: 8 }}>
               <button
                 type="button"
                 onClick={() => generateBillPdf(billData)}
@@ -447,17 +448,39 @@ export const BillGeneratorView: React.FC<BillGeneratorViewProps> = ({ onBackToDa
                   color: '#FFFFFF',
                   border: '1px solid rgba(255, 255, 255, 0.25)',
                   borderRadius: 10,
-                  fontSize: 12,
+                  fontSize: 11.5,
                   fontWeight: 600,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: 5,
+                  gap: 4,
                   cursor: 'pointer'
                 }}
               >
-                <Download size={14} />
+                <Download size={13} />
                 <span>Save PDF</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => exportBillExcel(billData)}
+                style={{
+                  minHeight: 38,
+                  background: 'rgba(16, 185, 129, 0.25)',
+                  color: '#FFFFFF',
+                  border: '1px solid rgba(16, 185, 129, 0.45)',
+                  borderRadius: 10,
+                  fontSize: 11.5,
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 4,
+                  cursor: 'pointer'
+                }}
+              >
+                <FileText size={13} />
+                <span>Excel (.xlsx)</span>
               </button>
 
               <button
@@ -469,17 +492,17 @@ export const BillGeneratorView: React.FC<BillGeneratorViewProps> = ({ onBackToDa
                   color: '#FFFFFF',
                   border: '1px solid rgba(255, 255, 255, 0.25)',
                   borderRadius: 10,
-                  fontSize: 12,
+                  fontSize: 11.5,
                   fontWeight: 600,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: 5,
+                  gap: 4,
                   cursor: 'pointer'
                 }}
               >
-                <FileText size={14} />
-                <span>Export CSV</span>
+                <FileText size={13} />
+                <span>CSV</span>
               </button>
             </div>
           </div>

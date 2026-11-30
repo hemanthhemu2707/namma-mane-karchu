@@ -33,6 +33,8 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
   const [paidByUserId, setPaidByUserId] = useState<number>(user?.id || 0);
   const [splitMode, setSplitMode] = useState<'EQUAL' | 'CUSTOM'>('EQUAL');
   const [customSplits, setCustomSplits] = useState<Record<number, { selected: boolean; amount: string }>>({});
+  const [trips, setTrips] = useState<any[]>([]);
+  const [selectedTripId, setSelectedTripId] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successData, setSuccessData] = useState<{ amount: number; title: string; refId: number | string } | null>(null);
@@ -48,6 +50,12 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
           }
         })
         .catch(console.error);
+
+      api.getTrips()
+        .then((res) => {
+          if (res.trips) setTrips(res.trips.filter((t: any) => !t.isSettled));
+        })
+        .catch(() => {});
 
       if (user?.id) setPaidByUserId(user.id);
 
@@ -240,7 +248,8 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
         categoryId,
         date,
         paidByUserId,
-        splits: finalSplits
+        splits: finalSplits,
+        tripId: selectedTripId ? Number(selectedTripId) : undefined
       });
 
       if (res.success) {
@@ -408,6 +417,27 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
             placeholder="Select payer"
           />
         </div>
+
+        {/* Optional Trip / Event Tag */}
+        {trips && trips.length > 0 && (
+          <div className="input-group">
+            <ReachableSelect
+              label="Tag to Trip / Event (Optional)"
+              title="Assign to Active Trip or Event"
+              value={selectedTripId}
+              onChange={(val) => setSelectedTripId(String(val))}
+              options={[
+                { value: '', label: 'None (Regular Household Expense)' },
+                ...trips.map((t) => ({
+                  value: String(t.id),
+                  label: `🏖️ ${t.title}`,
+                  subtitle: t.destination || undefined
+                }))
+              ]}
+              placeholder="None (Regular Household Expense)"
+            />
+          </div>
+        )}
 
         {/* Split Options with iOS Segmented Control */}
         <div style={{ background: 'var(--bg-card)', padding: 14, borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-subtle)' }}>

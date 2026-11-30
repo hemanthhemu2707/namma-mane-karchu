@@ -50,6 +50,9 @@ export const VaultView: React.FC = () => {
   const [newCategory, setNewCategory] = useState<string>('ELECTRICITY');
   const [newIdentifier, setNewIdentifier] = useState<string>('');
   const [newDocDate, setNewDocDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [newWarrantyExpiry, setNewWarrantyExpiry] = useState<string>('');
+  const [newAmcDueDate, setNewAmcDueDate] = useState<string>('');
+  const [newServiceContact, setNewServiceContact] = useState<string>('');
   const [newDescription, setNewDescription] = useState<string>('');
   const [newFiles, setNewFiles] = useState<VaultFileItem[]>([]);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -59,6 +62,29 @@ export const VaultView: React.FC = () => {
   const [inspectedDoc, setInspectedDoc] = useState<any>(null);
   const [isUpdatingFiles, setIsUpdatingFiles] = useState<boolean>(false);
   const [lightboxImage, setLightboxImage] = useState<{ src: string; title: string } | null>(null);
+
+  const getExpiryBadge = (dateStr?: string, labelPrefix = 'Warranty') => {
+    if (!dateStr) return null;
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+    const target = new Date(dateStr);
+    const diffDays = Math.ceil((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+    if (diffDays < 0) {
+      return { text: `${labelPrefix} Expired`, color: '#EF4444', bg: '#FEE2E2', isUrgent: true };
+    }
+    if (diffDays <= 30) {
+      return { text: `${labelPrefix}: ${diffDays}d left`, color: '#D97706', bg: '#FEF3C7', isUrgent: true };
+    }
+    return { text: `${labelPrefix}: ${diffDays}d left`, color: '#059669', bg: '#D1FAE5', isUrgent: false };
+  };
+
+  const urgentAlerts = React.useMemo(() => {
+    return documents.filter((d) => {
+      const wBadge = getExpiryBadge(d.warrantyExpiryDate, 'Warranty');
+      const aBadge = getExpiryBadge(d.amcDueDate, 'AMC');
+      return (wBadge && wBadge.isUrgent) || (aBadge && aBadge.isUrgent);
+    });
+  }, [documents]);
 
   const loadDocuments = async () => {
     try {
@@ -231,6 +257,9 @@ export const VaultView: React.FC = () => {
         title: newTitle.trim(),
         accountOrIdentifier: newIdentifier.trim(),
         description: newDescription.trim() ? `${newDescription.trim()} (Date: ${newDocDate})` : `Date: ${newDocDate}`,
+        warrantyExpiryDate: newWarrantyExpiry || null,
+        amcDueDate: newAmcDueDate || null,
+        serviceContact: newServiceContact.trim() || null,
         files: newFiles,
         fileName: newFiles[0]?.name || null,
         mimeType: newFiles[0]?.mimeType || null,
@@ -241,6 +270,9 @@ export const VaultView: React.FC = () => {
       setNewTitle('');
       setNewIdentifier('');
       setNewDescription('');
+      setNewWarrantyExpiry('');
+      setNewAmcDueDate('');
+      setNewServiceContact('');
       setNewFiles([]);
       setSaveError(null);
       loadDocuments();
@@ -529,6 +561,43 @@ export const VaultView: React.FC = () => {
         </div>
       </div>
 
+      {/* Urgent Warranty & AMC Alerts Banner */}
+      {urgentAlerts.length > 0 && (
+        <div style={{ background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.12) 0%, rgba(245, 158, 11, 0.12) 100%)', border: '1.5px solid rgba(239, 68, 68, 0.3)', borderRadius: 'var(--radius-lg)', padding: 14 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+            <span>⚠️</span>
+            <span>Upcoming Warranty Expiry & Service Due ({urgentAlerts.length})</span>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {urgentAlerts.map((d) => {
+              const wBadge = getExpiryBadge(d.warrantyExpiryDate, 'Warranty');
+              const aBadge = getExpiryBadge(d.amcDueDate, 'AMC');
+              return (
+                <div
+                  key={d.docId}
+                  onClick={() => setInspectedDoc(d)}
+                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 10px', background: 'var(--bg-card)', borderRadius: 8, cursor: 'pointer', fontSize: 12 }}
+                >
+                  <strong style={{ color: 'var(--text-primary)' }}>{d.title}</strong>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    {wBadge && (
+                      <span style={{ background: wBadge.bg, color: wBadge.color, padding: '2px 6px', borderRadius: 6, fontWeight: 700, fontSize: 10 }}>
+                        {wBadge.text}
+                      </span>
+                    )}
+                    {aBadge && (
+                      <span style={{ background: aBadge.bg, color: aBadge.color, padding: '2px 6px', borderRadius: 6, fontWeight: 700, fontSize: 10 }}>
+                        {aBadge.text}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Documents List */}
       {loading ? (
         <AppLoader message="Retrieving household documents & bills..." compact />
@@ -605,7 +674,29 @@ export const VaultView: React.FC = () => {
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  {(() => {
+                    const wBadge = getExpiryBadge(doc.warrantyExpiryDate, 'Warranty');
+                    const aBadge = getExpiryBadge(doc.amcDueDate, 'AMC');
+                    const badge = wBadge || aBadge;
+                    if (!badge) return null;
+                    return (
+                      <span
+                        style={{
+                          background: badge.bg,
+                          color: badge.color,
+                          fontSize: 10,
+                          fontWeight: 700,
+                          padding: '3px 6px',
+                          borderRadius: 6,
+                          whiteSpace: 'nowrap'
+                        }}
+                      >
+                        {badge.text}
+                      </span>
+                    );
+                  })()}
+
                   {filesCount > 0 && (
                     <span
                       className="badge badge-primary"
@@ -852,6 +943,44 @@ export const VaultView: React.FC = () => {
             )}
           </div>
 
+          {/* Warranty & AMC Expiry Tracker Fields */}
+          <div style={{ background: 'var(--bg-app)', padding: 12, borderRadius: 12, border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <ShieldCheck size={15} color="#10B981" />
+              <span>Warranty & Service Tracker (Optional)</span>
+            </div>
+            <div className="date-field-grid">
+              <div className="input-group">
+                <label className="input-label" style={{ fontSize: 11 }}>Warranty Expiry Date</label>
+                <input
+                  type="date"
+                  className="input-control"
+                  value={newWarrantyExpiry}
+                  onChange={(e) => setNewWarrantyExpiry(e.target.value)}
+                />
+              </div>
+              <div className="input-group">
+                <label className="input-label" style={{ fontSize: 11 }}>Next Service / AMC Due</label>
+                <input
+                  type="date"
+                  className="input-control"
+                  value={newAmcDueDate}
+                  onChange={(e) => setNewAmcDueDate(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="input-group">
+              <label className="input-label" style={{ fontSize: 11 }}>Customer Care / Service Contact</label>
+              <input
+                type="text"
+                className="input-control"
+                value={newServiceContact}
+                onChange={(e) => setNewServiceContact(e.target.value)}
+                placeholder="e.g. 1800-209-5511 (LG), Urban Company tech"
+              />
+            </div>
+          </div>
+
           <div className="input-group">
             <label className="input-label">Notes & Instructions (Optional)</label>
             <textarea
@@ -900,6 +1029,61 @@ export const VaultView: React.FC = () => {
                   {copiedKey === 'inspected' ? <Check size={14} color="var(--success)" /> : <Copy size={14} />}
                   <span>{copiedKey === 'inspected' ? 'Copied' : 'Copy'}</span>
                 </button>
+              </div>
+            )}
+
+            {/* Warranty & Service Details */}
+            {(inspectedDoc.warrantyExpiryDate || inspectedDoc.amcDueDate || inspectedDoc.serviceContact) && (
+              <div style={{ background: 'var(--bg-app)', padding: 12, borderRadius: 12, border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <ShieldCheck size={16} color="#10B981" />
+                  <span>Warranty & AMC Information</span>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 12 }}>
+                  {inspectedDoc.warrantyExpiryDate && (
+                    <div style={{ background: 'var(--bg-card)', padding: '8px 10px', borderRadius: 8 }}>
+                      <span style={{ color: 'var(--text-secondary)', display: 'block', fontSize: 10 }}>Warranty Expiry</span>
+                      <strong style={{ color: 'var(--text-primary)' }}>{new Date(inspectedDoc.warrantyExpiryDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</strong>
+                      {(() => {
+                        const b = getExpiryBadge(inspectedDoc.warrantyExpiryDate, 'Warranty');
+                        if (!b) return null;
+                        return (
+                          <span style={{ display: 'block', marginTop: 2, color: b.color, fontWeight: 700, fontSize: 10 }}>
+                            {b.text}
+                          </span>
+                        );
+                      })()}
+                    </div>
+                  )}
+
+                  {inspectedDoc.amcDueDate && (
+                    <div style={{ background: 'var(--bg-card)', padding: '8px 10px', borderRadius: 8 }}>
+                      <span style={{ color: 'var(--text-secondary)', display: 'block', fontSize: 10 }}>Next AMC Service</span>
+                      <strong style={{ color: 'var(--text-primary)' }}>{new Date(inspectedDoc.amcDueDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</strong>
+                      {(() => {
+                        const b = getExpiryBadge(inspectedDoc.amcDueDate, 'AMC');
+                        if (!b) return null;
+                        return (
+                          <span style={{ display: 'block', marginTop: 2, color: b.color, fontWeight: 700, fontSize: 10 }}>
+                            {b.text}
+                          </span>
+                        );
+                      })()}
+                    </div>
+                  )}
+                </div>
+
+                {inspectedDoc.serviceContact && (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 10px', background: 'var(--bg-card)', borderRadius: 8, fontSize: 12 }}>
+                    <span style={{ color: 'var(--text-secondary)' }}>Service Phone: <strong>{inspectedDoc.serviceContact}</strong></span>
+                    <a
+                      href={`tel:${inspectedDoc.serviceContact.replace(/[^0-9+]/g, '')}`}
+                      style={{ color: 'var(--primary)', fontWeight: 700, textDecoration: 'none', fontSize: 11 }}
+                    >
+                      Call Now 📞
+                    </a>
+                  </div>
+                )}
               </div>
             )}
 

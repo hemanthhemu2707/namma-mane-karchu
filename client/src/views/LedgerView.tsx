@@ -479,6 +479,11 @@ export const LedgerView: React.FC = () => {
                       ) : null;
                     })()}
                     <strong>{exp.userName}</strong> • {new Date(exp.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })} • {exp.categoryName}
+                    {exp.tripTitle && (
+                      <span style={{ marginLeft: 4, padding: '1px 6px', borderRadius: 6, fontSize: 10, background: 'rgba(236, 72, 153, 0.15)', color: '#EC4899', fontWeight: 600 }}>
+                        ✈️ {exp.tripTitle}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -675,6 +680,12 @@ export const LedgerView: React.FC = () => {
                 <span style={{ color: 'var(--text-secondary)' }}>Category</span>
                 <span style={{ fontWeight: 600 }}>{inspectedExpense.categoryName}</span>
               </div>
+              {inspectedExpense.tripTitle && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+                  <span style={{ color: 'var(--text-secondary)' }}>Trip / Event</span>
+                  <span style={{ fontWeight: 600, color: '#EC4899' }}>✈️ {inspectedExpense.tripTitle}</span>
+                </div>
+              )}
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: inspectedExpense.description ? 8 : 0 }}>
                 <span style={{ color: 'var(--text-secondary)' }}>Date</span>
                 <span style={{ fontWeight: 600 }}>{new Date(inspectedExpense.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</span>

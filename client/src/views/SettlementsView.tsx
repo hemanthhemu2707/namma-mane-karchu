@@ -1078,6 +1078,71 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
                         </div>
                       )}
 
+                      {/* 1-Tap UPI App Launch Direct Deep-Links */}
+                      {isValidUpi(s.creditorUpi) && (
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 8, width: '100%' }}>
+                          <a
+                            href={`phonepe://pay?pa=${encodeURIComponent(s.creditorUpi)}&pn=${encodeURIComponent(s.creditorName)}&am=${s.amount.toFixed(2)}&tn=${encodeURIComponent('Namma Mane Settlement')}&cu=INR`}
+                            style={{
+                              minHeight: 34,
+                              background: '#5F259F',
+                              color: '#FFFFFF',
+                              borderRadius: 8,
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontSize: 11.5,
+                              fontWeight: 700,
+                              textDecoration: 'none',
+                              boxShadow: '0 2px 6px rgba(95, 37, 159, 0.3)'
+                            }}
+                            title="Open in PhonePe app"
+                          >
+                            <span>⚡ PhonePe</span>
+                          </a>
+
+                          <a
+                            href={`gpay://upi/pay?pa=${encodeURIComponent(s.creditorUpi)}&pn=${encodeURIComponent(s.creditorName)}&am=${s.amount.toFixed(2)}&tn=${encodeURIComponent('Namma Mane Settlement')}&cu=INR`}
+                            style={{
+                              minHeight: 34,
+                              background: '#1A73E8',
+                              color: '#FFFFFF',
+                              borderRadius: 8,
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontSize: 11.5,
+                              fontWeight: 700,
+                              textDecoration: 'none',
+                              boxShadow: '0 2px 6px rgba(26, 115, 232, 0.3)'
+                            }}
+                            title="Open in Google Pay app"
+                          >
+                            <span>⚡ GPay</span>
+                          </a>
+
+                          <a
+                            href={`paytmmp://pay?pa=${encodeURIComponent(s.creditorUpi)}&pn=${encodeURIComponent(s.creditorName)}&am=${s.amount.toFixed(2)}&tn=${encodeURIComponent('Namma Mane Settlement')}&cu=INR`}
+                            style={{
+                              minHeight: 34,
+                              background: '#00BAF2',
+                              color: '#FFFFFF',
+                              borderRadius: 8,
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontSize: 11.5,
+                              fontWeight: 700,
+                              textDecoration: 'none',
+                              boxShadow: '0 2px 6px rgba(0, 186, 242, 0.3)'
+                            }}
+                            title="Open in Paytm app"
+                          >
+                            <span>⚡ Paytm</span>
+                          </a>
+                        </div>
+                      )}
+
                       {/* Action Bar */}
                       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', paddingTop: 8, borderTop: '1px solid var(--border-subtle)' }}>
                         {/* Dynamic UPI QR Payment Button */}

@@ -59,7 +59,7 @@ function validateSplits(splits: unknown, familyMemberIds: Set<number>, amount: n
 export const getCategories = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const result = await query(
-      'SELECT exp_id as id, exp_name as name, exp_desc as description FROM expance.tblexpencecategory ORDER BY exp_name ASC'
+      'SELECT exp_id as id, exp_name as name, exp_desc as description, COALESCE(budget_ceiling, 0) as "budgetCeiling" FROM expance.tblexpencecategory ORDER BY exp_name ASC'
     );
     res.setHeader('Cache-Control', 'private, max-age=300');
     res.json({ success: true, categories: result.rows });
@@ -78,6 +78,7 @@ export const getExpenses = async (req: AuthenticatedRequest, res: Response): Pro
       categoryId,
       userId,
       forUserId,
+      tripId,
       search,
       page = 1,
       limit = 50,
@@ -87,6 +88,11 @@ export const getExpenses = async (req: AuthenticatedRequest, res: Response): Pro
     const conditions: string[] = ['m.e_fam_id = $1', 'm.is_active = 1'];
     const params: any[] = [familyId];
     let pIdx = 2;
+
+    if (tripId) {
+      conditions.push(`m.trip_id = $${pIdx++}`);
+      params.push(Number(tripId));
+    }
 
     if (startDate) {
       conditions.push(`m.e_date >= $${pIdx++}`);
@@ -155,10 +161,12 @@ export const getExpenses = async (req: AuthenticatedRequest, res: Response): Pro
              COALESCE(m.created_by_user_id, m.e_us_id) as "createdByUserId",
              m.e_catergory_id as "categoryId", c.exp_name as "categoryName",
              m.e_fam_id as "familyId", m.exp_name as name, m.e_desc as description,
+             m.trip_id as "tripId", t.title as "tripTitle",
              m.e_entry_date as "entryDate"
       FROM expance.tblexpencemaster m
       JOIN expance.tbluser u ON m.e_us_id = u.us_id
       JOIN expance.tblexpencecategory c ON m.e_catergory_id = c.exp_id
+      LEFT JOIN expance.tbl_trips_events t ON m.trip_id = t.id
       WHERE ${conditions.join(' AND ')}
       ${sortClause}
       LIMIT $${pIdx++} OFFSET $${pIdx++}
@@ -218,7 +226,7 @@ export const createExpense = async (req: AuthenticatedRequest, res: Response): P
     client = await getClient();
     const familyId = req.user!.familyId;
     const currentUserId = req.user!.userId;
-    const { amount, categoryId, date, name, description, splits, paidByUserId } = req.body;
+    const { amount, categoryId, date, name, description, splits, paidByUserId, tripId } = req.body;
 
     const fieldsError = validateExpenseFields(amount, categoryId, date, name);
     if (fieldsError) {
@@ -253,9 +261,9 @@ export const createExpense = async (req: AuthenticatedRequest, res: Response): P
     // 1. Insert Master Expense
     const masterRes = await client.query(
       `INSERT INTO expance.tblexpencemaster (
-        e_date, e_price, e_us_id, e_catergory_id, e_fam_id, exp_name, e_desc, is_active, created_by_user_id
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, 1, $8) RETURNING expense_id`,
-      [expenseDate, amountNumber, payerId, Number(categoryId), familyId, name.trim(), description || '', currentUserId]
+        e_date, e_price, e_us_id, e_catergory_id, e_fam_id, exp_name, e_desc, is_active, created_by_user_id, trip_id
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, 1, $8, $9) RETURNING expense_id`,
+      [expenseDate, amountNumber, payerId, Number(categoryId), familyId, name.trim(), description || '', currentUserId, tripId ? Number(tripId) : null]
     );
     const expenseId = masterRes.rows[0].expense_id;
 
@@ -681,12 +689,13 @@ export const getDashboardMetrics = async (req: AuthenticatedRequest, res: Respon
       // Category Distribution
       query(
         `SELECT c.exp_id as "categoryId", c.exp_name as "categoryName",
+                COALESCE(c.budget_ceiling, 0) as "budgetCeiling",
                 COALESCE(SUM(m.e_price), 0) as "totalAmount",
                 COUNT(m.expense_id) as count
          FROM expance.tblexpencemaster m
          JOIN expance.tblexpencecategory c ON m.e_catergory_id = c.exp_id
          WHERE m.e_fam_id = $1 AND m.is_active = 1 AND m.e_date >= $2 AND m.e_date <= $3
-         GROUP BY c.exp_id, c.exp_name
+         GROUP BY c.exp_id, c.exp_name, c.budget_ceiling
          ORDER BY "totalAmount" DESC`,
         [familyId, cycleStart, cycleEnd]
       ),
@@ -766,13 +775,24 @@ export const getDashboardMetrics = async (req: AuthenticatedRequest, res: Respon
 
     // Category Distribution
     const totalCatSpend = catDistRes.rows.reduce((acc, r) => acc + parseFloat(r.totalAmount), 0);
-    const categoryDistribution = catDistRes.rows.map(r => ({
-      categoryId: r.categoryId,
-      categoryName: r.categoryName,
-      totalAmount: parseFloat(r.totalAmount),
-      percentage: totalCatSpend > 0 ? Math.round((parseFloat(r.totalAmount) / totalCatSpend) * 100) : 0,
-      count: parseInt(r.count, 10)
-    }));
+    const categoryDistribution = catDistRes.rows.map(r => {
+      const budgetCeiling = parseFloat(r.budgetCeiling) || 0;
+      const totalAmount = parseFloat(r.totalAmount);
+      const isOverspent = budgetCeiling > 0 && totalAmount > budgetCeiling;
+      const overspentAmount = isOverspent ? roundCurrency(totalAmount - budgetCeiling) : 0;
+      const budgetPercentage = budgetCeiling > 0 ? Math.round((totalAmount / budgetCeiling) * 100) : 0;
+      return {
+        categoryId: r.categoryId,
+        categoryName: r.categoryName,
+        totalAmount,
+        budgetCeiling,
+        isOverspent,
+        overspentAmount,
+        budgetPercentage,
+        percentage: totalCatSpend > 0 ? Math.round((totalAmount / totalCatSpend) * 100) : 0,
+        count: parseInt(r.count, 10)
+      };
+    });
 
     // Roommate Contributions
     const owedMap: Record<number, number> = {};

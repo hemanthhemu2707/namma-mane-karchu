@@ -26,6 +26,9 @@ export const getDocuments = async (req: AuthenticatedRequest, res: Response): Pr
              d.title, d.description, d.account_or_identifier as "accountOrIdentifier",
              d.file_name as "fileName", d.mime_type as "mimeType", d.file_data as "fileData",
              COALESCE(d.files, '[]'::jsonb) as files,
+             d.warranty_expiry_date as "warrantyExpiryDate",
+             d.amc_due_date as "amcDueDate",
+             d.service_contact as "serviceContact",
              d.created_by as "createdBy", u.us_name as "createdByName",
              d.created_at as "createdAt", d.updated_at as "updatedAt"
       FROM expance.tbl_home_documents d
@@ -62,7 +65,7 @@ export const createDocument = async (req: AuthenticatedRequest, res: Response): 
   try {
     const familyId = req.user!.familyId;
     const userId = req.user!.userId;
-    const { category, title, description, accountOrIdentifier, fileName, mimeType, fileData, files } = req.body;
+    const { category, title, description, accountOrIdentifier, fileName, mimeType, fileData, files, warrantyExpiryDate, amcDueDate, serviceContact } = req.body;
 
     if (!category || !title) {
       res.status(400).json({ success: false, message: 'Document category and title are required.' });
@@ -93,8 +96,10 @@ export const createDocument = async (req: AuthenticatedRequest, res: Response): 
     const result = await query(
       `INSERT INTO expance.tbl_home_documents (
         fam_id, category, title, description, account_or_identifier,
-        file_name, mime_type, file_data, files, created_by, created_at, updated_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+        file_name, mime_type, file_data, files,
+        warranty_expiry_date, amc_due_date, service_contact,
+        created_by, created_at, updated_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
       RETURNING doc_id`,
       [
         familyId,
@@ -106,6 +111,9 @@ export const createDocument = async (req: AuthenticatedRequest, res: Response): 
         primaryFile ? primaryFile.mimeType : (mimeType || null),
         primaryFile ? primaryFile.data : (fileData || null),
         JSON.stringify(filesList),
+        warrantyExpiryDate || null,
+        amcDueDate || null,
+        serviceContact || null,
         userId
       ]
     );
@@ -126,7 +134,7 @@ export const updateDocument = async (req: AuthenticatedRequest, res: Response): 
   try {
     const familyId = req.user!.familyId;
     const { docId } = req.params;
-    const { category, title, description, accountOrIdentifier, fileName, mimeType, fileData, files } = req.body;
+    const { category, title, description, accountOrIdentifier, fileName, mimeType, fileData, files, warrantyExpiryDate, amcDueDate, serviceContact } = req.body;
 
     const checkRes = await query(
       'SELECT doc_id FROM expance.tbl_home_documents WHERE doc_id = $1 AND fam_id = $2',
@@ -168,9 +176,25 @@ export const updateDocument = async (req: AuthenticatedRequest, res: Response): 
         mime_type = CASE WHEN $6::text IS NOT NULL OR $8::jsonb IS NOT NULL THEN $6 ELSE mime_type END,
         file_data = CASE WHEN $7::text IS NOT NULL OR $8::jsonb IS NOT NULL THEN $7 ELSE file_data END,
         files = CASE WHEN $8::jsonb IS NOT NULL THEN $8::jsonb ELSE files END,
+        warranty_expiry_date = CASE WHEN $9::text IS NOT NULL THEN $9::date ELSE warranty_expiry_date END,
+        amc_due_date = CASE WHEN $10::text IS NOT NULL THEN $10::date ELSE amc_due_date END,
+        service_contact = CASE WHEN $11::text IS NOT NULL THEN $11 ELSE service_contact END,
         updated_at = CURRENT_TIMESTAMP
-       WHERE doc_id = $9`,
-      [category, title, description, accountOrIdentifier, primaryName, primaryMime, primaryData, filesParam, Number(docId)]
+       WHERE doc_id = $12`,
+      [
+        category,
+        title,
+        description,
+        accountOrIdentifier,
+        primaryName,
+        primaryMime,
+        primaryData,
+        filesParam,
+        warrantyExpiryDate !== undefined ? warrantyExpiryDate : null,
+        amcDueDate !== undefined ? amcDueDate : null,
+        serviceContact !== undefined ? serviceContact : null,
+        Number(docId)
+      ]
     );
 
     res.json({ success: true, message: 'Document updated successfully.' });

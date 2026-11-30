@@ -225,12 +225,12 @@ export const api = {
     return request<any>(`/admin/member-status/${userId}`, { method: 'PUT', body: JSON.stringify(updates) });
   },
 
-  createCategory: (payload: { name: string; description?: string }) => {
+  createCategory: (payload: { name: string; description?: string; budgetCeiling?: number }) => {
     clearApiCache('/expenses/categories');
     return request<any>('/admin/categories', { method: 'POST', body: JSON.stringify(payload) });
   },
 
-  updateCategory: (id: number, payload: { name: string; description?: string }) => {
+  updateCategory: (id: number, payload: { name: string; description?: string; budgetCeiling?: number }) => {
     clearApiCache('/expenses/categories');
     return request<any>(`/admin/categories/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
   },
@@ -382,5 +382,87 @@ export const api = {
     clearApiCache('/grocery');
     clearApiCache('/expenses');
     return request<any>('/grocery/convert-to-expense', { method: 'POST', body: JSON.stringify(payload) });
+  },
+
+  // Recurring Standing Bills & Rent Auto-Scheduler
+  getRecurringBills: () =>
+    request<any>('/recurring-bills', {}, true),
+
+  createRecurringBill: (payload: {
+    title: string;
+    amount: number;
+    categoryId?: number;
+    paidByUserId?: number;
+    dayOfMonth?: number;
+  }) => {
+    clearApiCache('/recurring-bills');
+    return request<any>('/recurring-bills', { method: 'POST', body: JSON.stringify(payload) });
+  },
+
+  updateRecurringBill: (id: number, payload: any) => {
+    clearApiCache('/recurring-bills');
+    return request<any>(`/recurring-bills/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+  },
+
+  deleteRecurringBill: (id: number) => {
+    clearApiCache('/recurring-bills');
+    return request<any>(`/recurring-bills/${id}`, { method: 'DELETE' });
+  },
+
+  postRecurringBillNow: (id: number) => {
+    clearApiCache('/recurring-bills');
+    clearApiCache('/expenses');
+    return request<any>(`/recurring-bills/${id}/post-now`, { method: 'POST' });
+  },
+
+  // Household Savings Pots (Gullak)
+  getSavingsPots: () =>
+    request<any>('/savings-pots', {}, true),
+
+  createSavingsPot: (payload: {
+    name: string;
+    targetAmount: number;
+    description?: string;
+  }) => {
+    clearApiCache('/savings-pots');
+    return request<any>('/savings-pots', { method: 'POST', body: JSON.stringify(payload) });
+  },
+
+  contributeToSavingsPot: (id: number, payload: { amount: number; notes?: string }) => {
+    clearApiCache('/savings-pots');
+    return request<any>(`/savings-pots/${id}/contribute`, { method: 'POST', body: JSON.stringify(payload) });
+  },
+
+  deleteSavingsPot: (id: number) => {
+    clearApiCache('/savings-pots');
+    return request<any>(`/savings-pots/${id}`, { method: 'DELETE' });
+  },
+
+  // Trips & Events Sub-Ledger
+  getTrips: () =>
+    request<any>('/trips', {}, true),
+
+  createTrip: (payload: {
+    title: string;
+    destination?: string;
+    startDate?: string;
+    endDate?: string;
+    budget?: number;
+  }) => {
+    clearApiCache('/trips');
+    return request<any>('/trips', { method: 'POST', body: JSON.stringify(payload) });
+  },
+
+  getTripDetails: (id: number) =>
+    request<any>(`/trips/${id}`, {}, true),
+
+  settleTrip: (id: number) => {
+    clearApiCache('/trips');
+    return request<any>(`/trips/${id}/settle`, { method: 'POST' });
+  },
+
+  deleteTrip: (id: number) => {
+    clearApiCache('/trips');
+    return request<any>(`/trips/${id}`, { method: 'DELETE' });
   }
 };
