@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../api/client';
 import { formatCurrencyINR } from '@family-expense-tracker/shared';
-import { Search, Filter, Download, FileSpreadsheet, Trash2, Share2, Edit3, AlertTriangle, ShieldCheck, Lock, X } from 'lucide-react';
+import { Search, Filter, Download, FileSpreadsheet, Trash2, Share2, Edit3, AlertTriangle, ShieldCheck, Lock, X, RotateCw } from 'lucide-react';
 import { BottomSheet } from '../components/BottomSheet';
 import { ConfirmationModal } from '../components/ConfirmationModal';
 import { ReceiptShareModal } from '../components/ReceiptShareModal';
@@ -368,6 +368,34 @@ export const LedgerView: React.FC = () => {
             </button>
           )}
         </div>
+
+        <button
+          onClick={fetchExpenses}
+          className="btn-primary"
+          style={{
+            minHeight: 48,
+            padding: '0 14px',
+            fontSize: 13,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            flexShrink: 0
+          }}
+          disabled={loading}
+          aria-label="Search Expenses"
+        >
+          {loading ? (
+            <>
+              <RotateCw size={15} className="spin" />
+              <span>Searching...</span>
+            </>
+          ) : (
+            <>
+              <Search size={15} />
+              <span>Search</span>
+            </>
+          )}
+        </button>
 
         <button
           onClick={() => setShowFilterSheet(true)}

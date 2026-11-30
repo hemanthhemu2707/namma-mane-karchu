@@ -90,11 +90,15 @@ export const getExpenses = async (req: AuthenticatedRequest, res: Response): Pro
 
     if (startDate) {
       conditions.push(`m.e_date >= $${pIdx++}`);
-      params.push(new Date(startDate as string));
+      const sStr = String(startDate);
+      const sDate = sStr.includes('T') ? new Date(sStr) : new Date(`${sStr}T00:00:00.000Z`);
+      params.push(sDate);
     }
     if (endDate) {
       conditions.push(`m.e_date <= $${pIdx++}`);
-      params.push(new Date(endDate as string));
+      const eStr = String(endDate);
+      const eDate = eStr.includes('T') ? new Date(eStr) : new Date(`${eStr}T23:59:59.999Z`);
+      params.push(eDate);
     }
     if (categoryId) {
       conditions.push(`m.e_catergory_id = $${pIdx++}`);

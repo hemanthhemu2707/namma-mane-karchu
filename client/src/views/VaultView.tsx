@@ -16,11 +16,14 @@ import {
   Tag,
   Paperclip,
   X,
-  File,
+  FileText as FileIcon,
   Eye,
   ExternalLink,
   ChevronRight,
-  Maximize2
+  Maximize2,
+  Share2,
+  Search,
+  RotateCw
 } from 'lucide-react';
 import { BottomSheet } from '../components/BottomSheet';
 import { ReachableSelect, ReachableOption } from '../components/ReachableSelect';
@@ -50,6 +53,7 @@ export const VaultView: React.FC = () => {
   const [newDescription, setNewDescription] = useState<string>('');
   const [newFiles, setNewFiles] = useState<VaultFileItem[]>([]);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Inspector State
   const [inspectedDoc, setInspectedDoc] = useState<any>(null);
@@ -61,7 +65,7 @@ export const VaultView: React.FC = () => {
       setLoading(true);
       const res = await api.getDocuments({
         category: categoryFilter !== 'ALL' ? categoryFilter : undefined,
-        search: search || undefined
+        search: search.trim() || undefined
       });
       if (res.success) {
         setDocuments(res.documents || []);
@@ -86,6 +90,12 @@ export const VaultView: React.FC = () => {
 
   const readFileAsVaultItem = (file: File): Promise<VaultFileItem> => {
     return new Promise((resolve) => {
+      // Check PDF file size limit (3.5MB max for fast cloud storage)
+      if (file.type === 'application/pdf' && file.size > 3.5 * 1024 * 1024) {
+        alert(`"${file.name}" exceeds 3.5MB limit. Please select a smaller or compressed PDF.`);
+        return;
+      }
+
       const isImage = file.type.startsWith('image/');
       const reader = new FileReader();
 
@@ -93,7 +103,8 @@ export const VaultView: React.FC = () => {
         reader.onload = (e) => {
           const img = new Image();
           img.onload = () => {
-            const maxDim = 1600;
+            // Compress down to 1200px max dimension and 0.68 quality (approx 120-180KB each)
+            const maxDim = 1200;
             let width = img.width;
             let height = img.height;
             if (width > maxDim || height > maxDim) {
@@ -111,7 +122,7 @@ export const VaultView: React.FC = () => {
             const ctx = canvas.getContext('2d');
             if (ctx) {
               ctx.drawImage(img, 0, 0, width, height);
-              const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+              const dataUrl = canvas.toDataURL('image/jpeg', 0.68);
               resolve({
                 name: file.name,
                 mimeType: 'image/jpeg',
@@ -152,17 +163,52 @@ export const VaultView: React.FC = () => {
     });
   };
 
+  const shareVaultFile = async (file: VaultFileItem) => {
+    try {
+      const isPdf = file.mimeType?.includes('pdf') || file.data?.startsWith('data:application/pdf');
+      const mime = isPdf ? 'application/pdf' : 'image/jpeg';
+      const ext = isPdf ? '.pdf' : '.jpg';
+      const cleanName = file.name ? (file.name.includes('.') ? file.name : `${file.name}${ext}`) : `document${ext}`;
+
+      const res = await fetch(file.data);
+      const blob = await res.blob();
+      const fileObj = new window.File([blob], cleanName, { type: mime });
+
+      if (typeof navigator !== 'undefined' && navigator.canShare && navigator.canShare({ files: [fileObj] })) {
+        await navigator.share({
+          files: [fileObj],
+          title: cleanName
+        });
+        return;
+      }
+
+      // Fallback: download
+      const a = document.createElement('a');
+      a.href = file.data;
+      a.download = cleanName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') {
+        console.error('Failed to share file:', err);
+      }
+    }
+  };
+
   const handleMultipleFilesUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFiles = e.target.files;
     if (!selectedFiles || selectedFiles.length === 0) return;
 
+    setSaveError(null);
     const filePromises: Promise<VaultFileItem>[] = [];
     for (let i = 0; i < selectedFiles.length; i++) {
       filePromises.push(readFileAsVaultItem(selectedFiles[i]));
     }
 
     const loaded = await Promise.all(filePromises);
-    setNewFiles((prev) => [...prev, ...loaded]);
+    const valid = loaded.filter(Boolean);
+    setNewFiles((prev) => [...prev, ...valid]);
     e.target.value = '';
   };
 
@@ -172,10 +218,14 @@ export const VaultView: React.FC = () => {
 
   const handleCreateDocument = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTitle.trim()) return;
+    if (!newTitle.trim()) {
+      setSaveError('Please enter a document title.');
+      return;
+    }
 
     try {
       setIsSubmitting(true);
+      setSaveError(null);
       await api.createDocument({
         category: newCategory,
         title: newTitle.trim(),
@@ -192,9 +242,11 @@ export const VaultView: React.FC = () => {
       setNewIdentifier('');
       setNewDescription('');
       setNewFiles([]);
+      setSaveError(null);
       loadDocuments();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to create document:', err);
+      setSaveError(err.message || 'Failed to save document. Please check file sizes and try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -353,6 +405,56 @@ export const VaultView: React.FC = () => {
           <span>Add Document</span>
         </button>
       </div>
+
+      {/* Search Input Bar with Loading Spinner */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          loadDocuments();
+        }}
+        style={{ display: 'flex', gap: 8, width: '100%' }}
+      >
+        <div style={{ position: 'relative', flex: 1 }}>
+          <Search size={16} color="var(--text-tertiary)" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)' }} />
+          <input
+            type="text"
+            className="input-control"
+            placeholder="Search documents, meter #, bills..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            style={{ paddingLeft: 36, height: 40, fontSize: 13 }}
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+              }}
+              style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--text-tertiary)', cursor: 'pointer' }}
+            >
+              <X size={15} />
+            </button>
+          )}
+        </div>
+        <button
+          type="submit"
+          className="btn-primary"
+          disabled={loading}
+          style={{ height: 40, padding: '0 16px', display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, flexShrink: 0 }}
+        >
+          {loading ? (
+            <>
+              <RotateCw size={14} className="spin" />
+              <span>Searching...</span>
+            </>
+          ) : (
+            <>
+              <Search size={14} />
+              <span>Search</span>
+            </>
+          )}
+        </button>
+      </form>
 
       {/* Category Filter Pills */}
       <div className="mobile-scroll-row" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
@@ -537,6 +639,25 @@ export const VaultView: React.FC = () => {
         subtitle="Store electricity bill, rental agreement, or warranty cards"
       >
         <form onSubmit={handleCreateDocument} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {saveError && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '10px 14px',
+                borderRadius: 10,
+                background: 'var(--error-bg)',
+                color: 'var(--error-text)',
+                fontSize: 13,
+                border: '1px solid var(--error-border)'
+              }}
+            >
+              <X size={16} style={{ flexShrink: 0 }} />
+              <span>{saveError}</span>
+            </div>
+          )}
+
           <ReachableSelect
             label="Category"
             title="Select Document Category"
@@ -649,13 +770,28 @@ export const VaultView: React.FC = () => {
                         fontSize: 12
                       }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+                      <div
+                        onClick={() => {
+                          if (isImg) {
+                            setLightboxImage({ src: file.data, title: file.name });
+                          } else {
+                            window.open(file.data, '_blank');
+                          }
+                        }}
+                        style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1, cursor: 'pointer' }}
+                        title="Click to preview file"
+                      >
                         {isImg ? (
-                          <img
-                            src={file.data}
-                            alt="preview"
-                            style={{ width: 36, height: 36, borderRadius: 6, objectFit: 'cover', flexShrink: 0 }}
-                          />
+                          <div style={{ position: 'relative', width: 36, height: 36, borderRadius: 6, overflow: 'hidden', flexShrink: 0 }}>
+                            <img
+                              src={file.data}
+                              alt="preview"
+                              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                            />
+                            <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                              <Eye size={12} color="#fff" />
+                            </div>
+                          </div>
                         ) : (
                           <div
                             style={{
@@ -686,7 +822,7 @@ export const VaultView: React.FC = () => {
                             {file.name}
                           </div>
                           <span style={{ color: 'var(--text-secondary)', fontSize: 11 }}>
-                            {isImg ? 'Photo' : 'PDF'} {file.size ? `• ${formatFileSize(file.size)}` : ''}
+                            {isImg ? 'Photo • Tap to preview' : 'PDF • Tap to open'} {file.size ? `• ${formatFileSize(file.size)}` : ''}
                           </span>
                         </div>
                       </div>
@@ -874,6 +1010,25 @@ export const VaultView: React.FC = () => {
                             </div>
 
                             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              {/* Direct Share button */}
+                              <button
+                                type="button"
+                                onClick={() => shareVaultFile(file)}
+                                className="btn-secondary"
+                                style={{
+                                  minHeight: 30,
+                                  padding: '0 8px',
+                                  fontSize: 11,
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 4
+                                }}
+                                title="Share File directly"
+                              >
+                                <Share2 size={13} />
+                                <span>Share</span>
+                              </button>
+
                               {/* Download link */}
                               <a
                                 href={file.data}

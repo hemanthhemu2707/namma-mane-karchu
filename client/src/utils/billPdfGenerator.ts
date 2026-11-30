@@ -43,7 +43,7 @@ export interface BillData {
   }[];
 }
 
-export function generateBillPdf(bill: BillData): void {
+export function createBillPdfDoc(bill: BillData): jsPDF {
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
@@ -159,7 +159,7 @@ export function generateBillPdf(bill: BillData): void {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   doc.setTextColor(95, 37, 159);
-  doc.text('2. Expenditure by Category', 14, y);
+  doc.text('2. Spending by Category', 14, y);
   y += 6;
 
   doc.setFillColor(241, 245, 249);
@@ -167,7 +167,7 @@ export function generateBillPdf(bill: BillData): void {
   doc.setFontSize(8);
   doc.setTextColor(71, 85, 105);
   doc.text('CATEGORY', 18, y + 4.5);
-  doc.text('TXNS', 90, y + 4.5, { align: 'center' });
+  doc.text('COUNT', 90, y + 4.5, { align: 'right' });
   doc.text('SHARE %', 130, y + 4.5, { align: 'right' });
   doc.text('TOTAL AMOUNT', pageWidth - 18, y + 4.5, { align: 'right' });
   y += 8;
@@ -176,8 +176,8 @@ export function generateBillPdf(bill: BillData): void {
   bill.categories.forEach((c) => {
     doc.setTextColor(15, 23, 42);
     doc.text(c.categoryName, 18, y + 4);
-    doc.text(`${c.count}`, 90, y + 4, { align: 'center' });
-    doc.text(`${c.percentage}%`, 130, y + 4, { align: 'right' });
+    doc.text(`${c.count} items`, 90, y + 4, { align: 'right' });
+    doc.text(`${c.percentage.toFixed(1)}%`, 130, y + 4, { align: 'right' });
     doc.text(`INR ${c.totalAmount.toFixed(2)}`, pageWidth - 18, y + 4, { align: 'right' });
 
     doc.setDrawColor(241, 245, 249);
@@ -187,16 +187,17 @@ export function generateBillPdf(bill: BillData): void {
 
   y += 6;
 
-  // 3. Itemized Expenses (Check for page break)
-  if (y > 220) {
+  // Check if we need a new page for Line-item Expenses
+  if (y > pageHeight - 60) {
     doc.addPage();
     y = 20;
   }
 
+  // 3. Line-Item Expenses
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   doc.setTextColor(95, 37, 159);
-  doc.text('3. Itemized Transaction Ledger', 14, y);
+  doc.text('3. Detailed Line-Item Transactions', 14, y);
   y += 6;
 
   doc.setFillColor(241, 245, 249);
@@ -249,7 +250,202 @@ export function generateBillPdf(bill: BillData): void {
     );
   }
 
-  // Trigger download
+  return doc;
+}
+
+export function generateBillPdf(bill: BillData): void {
+  const doc = createBillPdfDoc(bill);
   const safeFilename = `Household_Bill_${bill.period.startDate}_to_${bill.period.endDate}.pdf`;
   doc.save(safeFilename);
+}
+
+export async function getBillPdfBlob(bill: BillData): Promise<Blob> {
+  const doc = createBillPdfDoc(bill);
+  return doc.output('blob');
+}
+
+/**
+ * Generates a high-definition (2x retina) graphic image card of the bill summary.
+ * Ideal for direct sharing to WhatsApp, Messages, or saving to Camera Roll.
+ */
+export async function generateBillImageBlob(bill: BillData): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    try {
+      const scale = 2; // High-DPI crispness
+      const baseWidth = 580;
+      
+      // Calculate dynamic height based on members and settlements
+      const memberCount = bill.members?.length || 0;
+      const settlementCount = bill.settlements?.length || 0;
+      const baseHeight = 440 + (memberCount * 38) + (settlementCount > 0 ? 50 + (settlementCount * 28) : 0);
+
+      const canvas = document.createElement('canvas');
+      canvas.width = baseWidth * scale;
+      canvas.height = baseHeight * scale;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        reject(new Error('Canvas context not available'));
+        return;
+      }
+
+      ctx.scale(scale, scale);
+
+      // 1. Background Gradient (Fintech Dark Purple)
+      const bgGrad = ctx.createLinearGradient(0, 0, baseWidth, baseHeight);
+      bgGrad.addColorStop(0, '#1E1233');
+      bgGrad.addColorStop(0.5, '#170E28');
+      bgGrad.addColorStop(1, '#0F091A');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, baseWidth, baseHeight);
+
+      // Outer accent border
+      ctx.strokeStyle = '#5F259F';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(1, 1, baseWidth - 2, baseHeight - 2);
+
+      // 2. Header Banner
+      const headerGrad = ctx.createLinearGradient(0, 0, baseWidth, 80);
+      headerGrad.addColorStop(0, '#5F259F');
+      headerGrad.addColorStop(1, '#7C3AED');
+      ctx.fillStyle = headerGrad;
+      ctx.fillRect(0, 0, baseWidth, 76);
+
+      // App Brand Name
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      ctx.fillText('NAMMA MANE KARCHU', 24, 34);
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.font = '12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      ctx.fillText(`${bill.family?.fam_name || 'Household'} • Statement Invoice`, 24, 54);
+
+      // Period on right
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(bill.period.formattedPeriod, baseWidth - 24, 36);
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+      ctx.font = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      ctx.fillText(new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }), baseWidth - 24, 54);
+      ctx.textAlign = 'left';
+
+      // 3. Highlight Total Spending Card
+      let y = 96;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+      ctx.beginPath();
+      ctx.roundRect(20, y, baseWidth - 40, 78, 14);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+      ctx.stroke();
+
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      ctx.fillText('TOTAL EXPENDITURE', 36, y + 26);
+      ctx.fillText('TRANSACTIONS', baseWidth - 140, y + 26);
+
+      ctx.fillStyle = '#38BDF8';
+      ctx.font = 'bold 24px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      ctx.fillText(`₹${bill.totalAmount.toLocaleString('en-IN')}`, 36, y + 56);
+
+      ctx.fillStyle = '#F8FAFC';
+      ctx.font = 'bold 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      ctx.fillText(`${bill.expenseCount} items`, baseWidth - 140, y + 54);
+
+      y += 98;
+
+      // 4. Section: Member Contributions & Fair Shares
+      ctx.fillStyle = '#A78BFA';
+      ctx.font = 'bold 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      ctx.fillText('MEMBER CONTRIBUTIONS & BALANCES', 24, y);
+      y += 12;
+
+      // Table Header Row
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+      ctx.fillRect(20, y, baseWidth - 40, 24);
+      ctx.fillStyle = '#64748B';
+      ctx.font = 'bold 10px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      ctx.fillText('MEMBER', 32, y + 16);
+      ctx.textAlign = 'right';
+      ctx.fillText('PAID', 240, y + 16);
+      ctx.fillText('FAIR SHARE', 360, y + 16);
+      ctx.fillText('NET BALANCE', baseWidth - 32, y + 16);
+      ctx.textAlign = 'left';
+      y += 28;
+
+      // Table Rows
+      bill.members.forEach((m) => {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.03)';
+        ctx.beginPath();
+        ctx.roundRect(20, y - 4, baseWidth - 40, 32, 8);
+        ctx.fill();
+
+        ctx.fillStyle = '#F1F5F9';
+        ctx.font = 'bold 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText(m.userName, 32, y + 16);
+
+        ctx.font = '12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#CBD5E1';
+        ctx.fillText(`₹${m.amountPaid.toFixed(0)}`, 240, y + 16);
+        ctx.fillText(`₹${m.amountOwed.toFixed(0)}`, 360, y + 16);
+
+        const isPos = m.netBalance >= 0;
+        ctx.font = 'bold 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        if (isPos) {
+          ctx.fillStyle = '#34D399';
+          ctx.fillText(`+₹${m.netBalance.toFixed(0)} (Receives)`, baseWidth - 32, y + 16);
+        } else {
+          ctx.fillStyle = '#F87171';
+          ctx.fillText(`-₹${Math.abs(m.netBalance).toFixed(0)} (Owes)`, baseWidth - 32, y + 16);
+        }
+        ctx.textAlign = 'left';
+        y += 36;
+      });
+
+      // 5. Settlements Section
+      if (settlementCount > 0) {
+        y += 12;
+        ctx.fillStyle = '#A78BFA';
+        ctx.font = 'bold 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText('RECOMMENDED SETTLEMENTS', 24, y);
+        y += 12;
+
+        bill.settlements.forEach((s) => {
+          ctx.fillStyle = 'rgba(95, 37, 159, 0.2)';
+          ctx.beginPath();
+          ctx.roundRect(20, y - 2, baseWidth - 40, 26, 6);
+          ctx.fill();
+
+          ctx.fillStyle = '#E2E8F0';
+          ctx.font = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+          ctx.fillText(`💸 ${s.debtorName} pays ${s.creditorName}:`, 32, y + 15);
+
+          ctx.textAlign = 'right';
+          ctx.fillStyle = '#FBBF24';
+          ctx.font = 'bold 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+          ctx.fillText(`₹${s.amount.toFixed(0)}`, baseWidth - 32, y + 15);
+          ctx.textAlign = 'left';
+          y += 30;
+        });
+      }
+
+      // 6. Footer
+      y += 16;
+      ctx.fillStyle = '#64748B';
+      ctx.font = '10px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Generated by Namma Mane Karchu • Verified Household Bill', baseWidth / 2, y);
+
+      canvas.toBlob((blob) => {
+        if (blob) {
+          resolve(blob);
+        } else {
+          reject(new Error('Failed to create image blob'));
+        }
+      }, 'image/png');
+    } catch (err) {
+      reject(err);
+    }
+  });
 }

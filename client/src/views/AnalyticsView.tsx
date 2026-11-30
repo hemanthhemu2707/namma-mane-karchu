@@ -856,11 +856,11 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenBillGenerato
               return (
                 <div
                   key={d.dateStr}
-                  onClick={() => hasSpend && handleSelectHeatmapDay(d.dateStr)}
+                  onClick={() => handleSelectHeatmapDay(d.dateStr)}
                   style={{
                     padding: '8px 2px',
                     borderRadius: 10,
-                    cursor: hasSpend ? 'pointer' : 'default',
+                    cursor: 'pointer',
                     border: hasSpend ? '1.5px solid rgba(139, 92, 246, 0.4)' : '1px solid var(--border-subtle)',
                     background: isHeavy
                       ? 'linear-gradient(135deg, #7C3AED 0%, #5F259F 100%)'
@@ -1367,7 +1367,11 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenBillGenerato
       <BottomSheet
         isOpen={Boolean(selectedDayDate)}
         onClose={() => setSelectedDayDate(null)}
-        title={selectedDayDate ? `Expenses on ${new Date(selectedDayDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}` : ''}
+        title={selectedDayDate ? (() => {
+          const parts = selectedDayDate.split('-');
+          const d = parts.length === 3 ? new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])) : new Date(selectedDayDate);
+          return `Expenses on ${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+        })() : ''}
         subtitle="Household expenditures logged on this day"
       >
         {dayExpensesLoading ? (

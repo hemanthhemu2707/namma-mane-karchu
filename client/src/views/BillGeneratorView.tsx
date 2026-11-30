@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../api/client';
 import { formatCurrencyINR } from '@family-expense-tracker/shared';
-import { generateBillPdf, BillData } from '../utils/billPdfGenerator';
+import { generateBillPdf, getBillPdfBlob, generateBillImageBlob, BillData } from '../utils/billPdfGenerator';
 import { CategoryIconBadge } from '../utils/categoryIcons';
 import { ReachableSelect, ReachableOption } from '../components/ReachableSelect';
 import {
@@ -16,7 +16,9 @@ import {
   Sparkles,
   ArrowRight,
   Send,
-  Printer
+  Printer,
+  Image as ImageIcon,
+  RotateCw
 } from 'lucide-react';
 
 interface BillGeneratorViewProps {
@@ -39,6 +41,8 @@ export const BillGeneratorView: React.FC<BillGeneratorViewProps> = ({ onBackToDa
   const [isGeneratingBill, setIsGeneratingBill] = useState(false);
   const [billError, setBillError] = useState<string | null>(null);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
+  const [isSharingPdf, setIsSharingPdf] = useState(false);
+  const [isSharingImage, setIsSharingImage] = useState(false);
 
   // Quick Date Presets
   const applyBillPreset = (preset: 'THIS_MONTH' | 'LAST_MONTH' | 'LAST_30' | 'LAST_90' | 'ALL_TIME') => {
@@ -123,24 +127,79 @@ export const BillGeneratorView: React.FC<BillGeneratorViewProps> = ({ onBackToDa
     document.body.removeChild(link);
   };
 
-  const shareStatementSummary = () => {
+  const shareBillPdfFile = async () => {
     if (!billData) return;
-    const text = `📄 *${family?.name || 'Household'} Bill Statement*\n` +
-      `📅 Period: ${billData.period.formattedPeriod}\n` +
-      `💰 Total: ₹${billData.totalAmount.toLocaleString('en-IN')}\n` +
-      `🧾 Items: ${billData.expenseCount}\n\n` +
-      `*Member Balances:*\n` +
-      billData.members.map(m => `• ${m.userName}: ${m.netBalance >= 0 ? `+₹${m.netBalance}` : `-₹${Math.abs(m.netBalance)}`}`).join('\n');
+    try {
+      setIsSharingPdf(true);
+      const blob = await getBillPdfBlob(billData);
+      const filename = `Household_Bill_${billData.period.startDate}_to_${billData.period.endDate}.pdf`;
+      const fileObj = new File([blob], filename, { type: 'application/pdf' });
 
-    if (navigator.share) {
-      navigator.share({
-        title: `${family?.name || 'Household'} Bill Statement`,
-        text: text
-      }).catch(() => {});
-    } else {
-      navigator.clipboard.writeText(text);
-      setShareFeedback('Statement summary copied to clipboard!');
+      if (typeof navigator !== 'undefined' && navigator.canShare && navigator.canShare({ files: [fileObj] })) {
+        await navigator.share({
+          files: [fileObj],
+          title: `${family?.name || 'Household'} Bill Statement`,
+          text: `Verified Bill Statement for ${billData.period.formattedPeriod}`
+        });
+        setShareFeedback('Bill PDF shared successfully!');
+        setTimeout(() => setShareFeedback(null), 3000);
+        return;
+      }
+
+      // Fallback: download
+      generateBillPdf(billData);
+      setShareFeedback('PDF generated & downloaded!');
       setTimeout(() => setShareFeedback(null), 3000);
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') {
+        console.error('Failed to share bill PDF:', err);
+        generateBillPdf(billData);
+        setShareFeedback('PDF downloaded to device!');
+        setTimeout(() => setShareFeedback(null), 3000);
+      }
+    } finally {
+      setIsSharingPdf(false);
+    }
+  };
+
+  const shareBillImageFile = async () => {
+    if (!billData) return;
+    try {
+      setIsSharingImage(true);
+      const blob = await generateBillImageBlob(billData);
+      const filename = `Household_Bill_${billData.period.startDate}_to_${billData.period.endDate}.png`;
+      const fileObj = new File([blob], filename, { type: 'image/png' });
+
+      if (typeof navigator !== 'undefined' && navigator.canShare && navigator.canShare({ files: [fileObj] })) {
+        await navigator.share({
+          files: [fileObj],
+          title: `${family?.name || 'Household'} Bill Summary`,
+          text: `Expense Summary Card for ${billData.period.formattedPeriod}`
+        });
+        setShareFeedback('Bill Image shared successfully!');
+        setTimeout(() => setShareFeedback(null), 3000);
+        return;
+      }
+
+      // Fallback: download
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      setShareFeedback('Bill image downloaded to device!');
+      setTimeout(() => setShareFeedback(null), 3000);
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') {
+        console.error('Failed to share bill image:', err);
+        setShareFeedback('Failed to generate image card.');
+        setTimeout(() => setShareFeedback(null), 3000);
+      }
+    } finally {
+      setIsSharingImage(false);
     }
   };
 
@@ -327,42 +386,91 @@ export const BillGeneratorView: React.FC<BillGeneratorViewProps> = ({ onBackToDa
               </div>
             </div>
 
-            {/* Action Buttons: Download PDF, Export CSV, Share Summary */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 16 }}>
+            {/* Primary Action Buttons: Share PDF file & Share Image file */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8, marginTop: 16 }}>
               <button
                 type="button"
-                onClick={() => generateBillPdf(billData)}
+                onClick={shareBillPdfFile}
+                disabled={isSharingPdf}
                 style={{
-                  minHeight: 42,
+                  minHeight: 44,
                   background: '#FFFFFF',
                   color: 'var(--primary)',
                   border: 'none',
                   borderRadius: 12,
-                  fontSize: 12,
+                  fontSize: 13,
                   fontWeight: 700,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: 5,
+                  gap: 6,
                   cursor: 'pointer',
                   boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)'
                 }}
               >
-                <Download size={15} />
-                <span>PDF</span>
+                {isSharingPdf ? <RotateCw size={15} className="spin" /> : <Share2 size={15} />}
+                <span>{isSharingPdf ? 'Preparing PDF...' : 'Share PDF'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={shareBillImageFile}
+                disabled={isSharingImage}
+                style={{
+                  minHeight: 44,
+                  background: 'rgba(255, 255, 255, 0.22)',
+                  color: '#FFFFFF',
+                  border: '1px solid rgba(255, 255, 255, 0.4)',
+                  borderRadius: 12,
+                  fontSize: 13,
+                  fontWeight: 700,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                  cursor: 'pointer'
+                }}
+              >
+                {isSharingImage ? <RotateCw size={15} className="spin" /> : <ImageIcon size={15} />}
+                <span>{isSharingImage ? 'Preparing Image...' : 'Share Image'}</span>
+              </button>
+            </div>
+
+            {/* Secondary Action Buttons: Save PDF & Export CSV */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8, marginTop: 8 }}>
+              <button
+                type="button"
+                onClick={() => generateBillPdf(billData)}
+                style={{
+                  minHeight: 38,
+                  background: 'rgba(255, 255, 255, 0.12)',
+                  color: '#FFFFFF',
+                  border: '1px solid rgba(255, 255, 255, 0.25)',
+                  borderRadius: 10,
+                  fontSize: 12,
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 5,
+                  cursor: 'pointer'
+                }}
+              >
+                <Download size={14} />
+                <span>Save PDF</span>
               </button>
 
               <button
                 type="button"
                 onClick={exportBillCsv}
                 style={{
-                  minHeight: 42,
-                  background: 'rgba(255, 255, 255, 0.18)',
+                  minHeight: 38,
+                  background: 'rgba(255, 255, 255, 0.12)',
                   color: '#FFFFFF',
-                  border: '1px solid rgba(255, 255, 255, 0.3)',
-                  borderRadius: 12,
+                  border: '1px solid rgba(255, 255, 255, 0.25)',
+                  borderRadius: 10,
                   fontSize: 12,
-                  fontWeight: 700,
+                  fontWeight: 600,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -370,30 +478,8 @@ export const BillGeneratorView: React.FC<BillGeneratorViewProps> = ({ onBackToDa
                   cursor: 'pointer'
                 }}
               >
-                <FileText size={15} />
-                <span>CSV</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={shareStatementSummary}
-                style={{
-                  minHeight: 42,
-                  background: 'rgba(255, 255, 255, 0.18)',
-                  color: '#FFFFFF',
-                  border: '1px solid rgba(255, 255, 255, 0.3)',
-                  borderRadius: 12,
-                  fontSize: 12,
-                  fontWeight: 700,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 5,
-                  cursor: 'pointer'
-                }}
-              >
-                <Share2 size={15} />
-                <span>Share</span>
+                <FileText size={14} />
+                <span>Export CSV</span>
               </button>
             </div>
           </div>

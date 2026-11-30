@@ -1012,6 +1012,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 .dock-slot {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1020,7 +1021,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   border: none;
   color: var(--text-secondary);
   cursor: pointer;
-  padding: 6px 0;
+  padding: 4px 1px;
   transition: all var(--transition-fast);
   min-height: 44px;
 }
@@ -1039,15 +1040,19 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 .dock-slot span {
-  font-size: 11px;
+  font-size: 10px;
   margin-top: 2px;
-  letter-spacing: -0.2px;
+  letter-spacing: -0.3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 /* Center FAB */
 .dock-fab {
-  width: 54px;
-  height: 54px;
+  width: 50px;
+  height: 50px;
   border-radius: var(--radius-full);
   background: linear-gradient(135deg, var(--primary-light) 0%, var(--primary) 100%);
   color: #FFFFFF;
@@ -1057,7 +1062,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   box-shadow: var(--shadow-fab);
   border: 3px solid var(--bg-card);
   cursor: pointer;
-  margin-top: -24px;
+  margin-top: -20px;
   transition: transform var(--transition-fast), box-shadow var(--transition-fast);
 }
 
@@ -1573,6 +1578,16 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 .remind-shimmer-button:active {
   transform: scale(0.97);
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.spin {
+  animation: spin 0.85s linear infinite;
+  display: inline-block;
 }
 
 

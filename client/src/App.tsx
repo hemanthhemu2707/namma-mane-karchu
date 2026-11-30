@@ -17,6 +17,7 @@ import { QuickAddModal } from './components/QuickAddModal';
 import { RecentActivityModal } from './components/RecentActivityModal';
 import { AppLoader } from './components/AppLoader';
 import { InstallAppBanner } from './components/InstallAppBanner';
+import { ScrollToTopButton } from './components/ScrollToTopButton';
 
 export const MainAppContent: React.FC = () => {
   const { user, token, isLoading } = useAuth();
@@ -232,6 +233,9 @@ export const MainAppContent: React.FC = () => {
         }}
         onNavigateToTab={(tab) => setCurrentTab(tab)}
       />
+
+      {/* Floating Move to Top Button */}
+      <ScrollToTopButton />
     </div>
   );
 };

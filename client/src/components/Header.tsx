@@ -452,8 +452,8 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab }) => 
         {/* Horizontal Divider */}
         <div className="header-horizontal-divider" style={{ margin: '12px 0 10px 0' }} />
 
-        {/* Row 2: Action Pills [ Refresh ] [ Pantry ] [ Bills ] [ Vault ] [ App ] [ Admin ] */}
-        <div className={`header-action-pills ${user?.isAdmin ? 'six-col' : 'five-col'}`}>
+        {/* Row 2: Action Pills [ Refresh ] [ Pantry ] [ App ] [ Admin ] (Bills & Vault moved to bottom dock) */}
+        <div className={`header-action-pills ${user?.isAdmin ? 'four-col' : 'three-col'}`}>
           <button
             type="button"
             onClick={() => setShowRefreshConfirm(true)}
@@ -474,28 +474,6 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab }) => 
           >
             <ShoppingBag size={16} strokeWidth={2.2} />
             <span>Pantry</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setCurrentTab('bill')}
-            className={`header-pill-btn ${currentTab === 'bill' ? 'active' : ''}`}
-            aria-label="Bill Generator"
-            title="Bill Generator"
-          >
-            <FileText size={16} strokeWidth={2.2} />
-            <span>Bills</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setCurrentTab('vault')}
-            className={`header-pill-btn ${currentTab === 'vault' ? 'active' : ''}`}
-            aria-label="Home Vault"
-            title="Home Vault"
-          >
-            <Folder size={16} strokeWidth={2.2} />
-            <span>Vault</span>
           </button>
 
           <button

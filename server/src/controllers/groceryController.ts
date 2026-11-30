@@ -47,13 +47,15 @@ export const getGroceryItems = async (req: AuthenticatedRequest, res: Response):
 export const createGroceryItem = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const familyId = req.user!.familyId;
-    const userId = req.user!.userId;
+    const userId = (req.user && req.user.userId > 0) ? req.user.userId : null;
     const { name, quantity, category = 'Groceries', estimatedCost = 0 } = req.body;
 
     if (!name || !name.trim()) {
       res.status(400).json({ success: false, message: 'Item name is required.' });
       return;
     }
+
+    const cleanCost = parseFloat(String(estimatedCost)) || 0;
 
     const result = await query(
       `INSERT INTO expance.tbl_grocery_list (
@@ -67,17 +69,19 @@ export const createGroceryItem = async (req: AuthenticatedRequest, res: Response
         name.trim(),
         quantity ? quantity.trim() : '',
         category ? category.trim() : 'Groceries',
-        Number(estimatedCost) || 0,
+        cleanCost,
         userId
       ]
     );
 
-    sendPushToFamily(familyId, userId, {
-      title: '🛒 Pantry Need Added',
-      body: `${req.user?.name || 'A roommate'} added "${name.trim()}" to the household pantry list`,
-      url: '/#pantry',
-      tag: 'pantry-added'
-    }).catch(err => console.error('Push notification trigger error:', err));
+    if (userId) {
+      sendPushToFamily(familyId, userId, {
+        title: '🛒 Pantry Need Added',
+        body: `${req.user?.name || 'A roommate'} added "${name.trim()}" to the household pantry list`,
+        url: '/#pantry',
+        tag: 'pantry-added'
+      }).catch(err => console.error('Push notification trigger error:', err));
+    }
 
     res.status(201).json({
       success: true,

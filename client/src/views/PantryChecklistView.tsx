@@ -16,7 +16,8 @@ import {
   CheckCircle2,
   Clock,
   ArrowRight,
-  Receipt
+  Receipt,
+  RotateCw
 } from 'lucide-react';
 import { BottomSheet } from '../components/BottomSheet';
 import { ReachableSelect, ReachableOption } from '../components/ReachableSelect';
@@ -71,6 +72,7 @@ export const PantryChecklistView: React.FC<PantryChecklistViewProps> = ({ onBack
   const [formQty, setFormQty] = useState<string>('');
   const [formCategory, setFormCategory] = useState<string>('Groceries');
   const [formCost, setFormCost] = useState<string>('');
+  const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
 
   // Convert to Expense Form States
@@ -149,6 +151,7 @@ export const PantryChecklistView: React.FC<PantryChecklistViewProps> = ({ onBack
     setFormQty('');
     setFormCategory('Groceries');
     setFormCost('');
+    setFormError(null);
     setShowAddModal(true);
   };
 
@@ -159,6 +162,7 @@ export const PantryChecklistView: React.FC<PantryChecklistViewProps> = ({ onBack
     setFormQty(item.quantity || '');
     setFormCategory(item.category || 'Groceries');
     setFormCost(item.estimatedCost ? String(item.estimatedCost) : '');
+    setFormError(null);
     setShowAddModal(true);
   };
 
@@ -168,20 +172,26 @@ export const PantryChecklistView: React.FC<PantryChecklistViewProps> = ({ onBack
     setFormQty(p.qty);
     setFormCategory(p.cat);
     setFormCost(String(p.cost));
+    setFormError(null);
   };
 
   // Save Item (Create or Edit)
   const handleSaveSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formName.trim()) return;
+    if (!formName.trim()) {
+      setFormError('Please enter an item name.');
+      return;
+    }
     try {
       setIsSaving(true);
+      setFormError(null);
+      const cleanCost = parseFloat(formCost) || 0;
       if (editingItem) {
         await api.updateGroceryItem(editingItem.id, {
           name: formName.trim(),
           quantity: formQty.trim(),
           category: formCategory.trim(),
-          estimatedCost: parseFloat(formCost) || 0
+          estimatedCost: cleanCost
         });
         showToast(`Updated "${formName.trim()}".`);
       } else {
@@ -189,14 +199,16 @@ export const PantryChecklistView: React.FC<PantryChecklistViewProps> = ({ onBack
           name: formName.trim(),
           quantity: formQty.trim(),
           category: formCategory.trim(),
-          estimatedCost: parseFloat(formCost) || 0
+          estimatedCost: cleanCost
         });
         showToast(`Added "${formName.trim()}" to pantry list!`);
       }
       setShowAddModal(false);
       loadItems();
     } catch (err: any) {
-      showToast(err.message || 'Failed to save grocery item.', true);
+      const msg = err.message || 'Failed to save grocery item. Please try again.';
+      setFormError(msg);
+      showToast(msg, true);
     } finally {
       setIsSaving(false);
     }
@@ -439,28 +451,54 @@ export const PantryChecklistView: React.FC<PantryChecklistViewProps> = ({ onBack
         )}
       </div>
 
-      {/* Search Input & Category Pills */}
+      {/* Search Input Bar with Loading Spinner & Category Pills */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ position: 'relative' }}>
-          <Search
-            size={16}
-            style={{
-              position: 'absolute',
-              left: 14,
-              top: '50%',
-              transform: 'translateY(-50%)',
-              color: 'var(--text-tertiary)'
-            }}
-          />
-          <input
-            type="text"
-            placeholder="Search pantry need, milk, veggies..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="input-control"
-            style={{ height: 42, paddingLeft: 38, fontSize: 13 }}
-          />
-        </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            loadItems();
+          }}
+          style={{ display: 'flex', gap: 8, width: '100%' }}
+        >
+          <div style={{ position: 'relative', flex: 1 }}>
+            <Search
+              size={16}
+              style={{
+                position: 'absolute',
+                left: 14,
+                top: '50%',
+                transform: 'translateY(-50%)',
+                color: 'var(--text-tertiary)'
+              }}
+            />
+            <input
+              type="text"
+              placeholder="Search pantry need, milk, veggies..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="input-control"
+              style={{ height: 42, paddingLeft: 38, fontSize: 13 }}
+            />
+          </div>
+          <button
+            type="submit"
+            className="btn-primary"
+            disabled={loading}
+            style={{ minHeight: 42, padding: '0 16px', display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, flexShrink: 0 }}
+          >
+            {loading ? (
+              <>
+                <RotateCw size={14} className="spin" />
+                <span>Searching...</span>
+              </>
+            ) : (
+              <>
+                <Search size={14} />
+                <span>Search</span>
+              </>
+            )}
+          </button>
+        </form>
 
         {/* Horizontal Category Filter Pills */}
         <div
@@ -796,6 +834,13 @@ export const PantryChecklistView: React.FC<PantryChecklistViewProps> = ({ onBack
               <option value="Other">Other Household Need</option>
             </select>
           </div>
+
+          {formError && (
+            <div style={{ background: 'var(--error-bg)', color: 'var(--error-text)', padding: 10, borderRadius: 10, fontSize: 13, border: '1px solid var(--error-border)', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span>⚠️</span>
+              <span>{formError}</span>
+            </div>
+          )}
 
           <button
             type="submit"
