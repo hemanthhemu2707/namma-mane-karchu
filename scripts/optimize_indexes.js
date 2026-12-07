@@ -1,13 +1,6 @@
-require('dotenv').config();
-const { Pool } = require('pg');
+const { createPool } = require('./db_client');
 
-if (!process.env.DATABASE_URL) {
-  throw new Error('DATABASE_URL environment variable is required.');
-}
-
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL
-});
+const pool = createPool();
 
 async function optimizeDb() {
   console.log('Adding performance indexes to PostgreSQL...');

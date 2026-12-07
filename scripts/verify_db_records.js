@@ -1,8 +1,6 @@
-const { Pool } = require('pg');
+const { createPool } = require('./db_client');
 
-const pool = new Pool({
-  connectionString: 'postgres://postgres:vPjNMgHFd1ndeoZxStpDmedV4IvNG4g160FN7YPYPcoWvxFie0CUnoOfERX0KDVA@5.231.2.131:10241/postgres'
-});
+const pool = createPool();
 
 async function run() {
   try {

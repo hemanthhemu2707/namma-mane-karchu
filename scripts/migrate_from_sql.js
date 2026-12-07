@@ -1,13 +1,8 @@
 const fs = require('fs');
 const path = require('path');
-const { Client } = require('pg');
-require('dotenv').config();
+const { createClient } = require('./db_client');
 
 const SQL_DUMP_PATH = process.env.SQL_DUMP_PATH || './dump.sql';
-const connectionString = process.env.DATABASE_URL;
-if (!connectionString) {
-  throw new Error('DATABASE_URL environment variable is required.');
-}
 
 function extractStatements(filePath) {
   const content = fs.readFileSync(filePath, 'utf8');
@@ -131,8 +126,8 @@ async function batchInsert(client, table, columns, rows, batchSize = 100) {
 }
 
 async function migrate() {
-  console.log('Connecting to target PostgreSQL (5.231.2.131:10241)...');
-  const client = new Client({ connectionString, ssl: false });
+  console.log('Connecting to target PostgreSQL...');
+  const client = createClient();
   await client.connect();
   console.log('Connected to PostgreSQL successfully!');
 

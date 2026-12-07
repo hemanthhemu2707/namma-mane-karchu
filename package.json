@@ -18,7 +18,12 @@
     "build:client": "npm --workspace=@family-expense-tracker/client run build",
     "build": "npm run build:shared && npm run build:server && npm run build:client",
     "start": "node server/dist/index.js",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "db:check": "node scripts/check_db.js",
+    "db:init": "node scripts/init_target_db.js",
+    "db:optimize": "node scripts/optimize_indexes.js",
+    "db:inspect": "node scripts/inspect_db_schema.js",
+    "db:migrate:neon": "node scripts/migrate_to_neon.js"
   },
   "dependencies": {
     "@types/qrcode": "^1.5.6",

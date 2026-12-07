@@ -1,10 +1,6 @@
-require('dotenv').config({ path: 'server/.env' });
-const { Pool } = require('pg');
+const { createPool } = require('./db_client');
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false }
-});
+const pool = createPool();
 
 async function run() {
   const res = await pool.query(`

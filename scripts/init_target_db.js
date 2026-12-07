@@ -1,30 +1,21 @@
-const { Client } = require('pg');
 const fs = require('fs');
 const path = require('path');
-require('dotenv').config();
-
-const connectionString = process.env.DATABASE_URL;
-if (!connectionString) {
-  throw new Error('DATABASE_URL environment variable is required.');
-}
+const { createClient } = require('./db_client');
 
 async function initDb() {
   console.log('Connecting to PostgreSQL database...');
-  const client = new Client({
-    connectionString,
-    ssl: false
-  });
+  const client = createClient();
 
   try {
     await client.connect();
-    console.log('Connected successfully to PostgreSQL 18!');
+    console.log('Connected successfully to PostgreSQL!');
 
     const schemaSqlPath = path.join(__dirname, '../db/schema_postgres.sql');
     const sql = fs.readFileSync(schemaSqlPath, 'utf8');
 
     console.log('Executing schema DDL...');
     await client.query(sql);
-    console.log('Schema expance and all 9 tables initialized successfully!');
+    console.log('Schema expance and all 17 tables initialized successfully!');
 
     // Verify created tables
     const res = await client.query(`
