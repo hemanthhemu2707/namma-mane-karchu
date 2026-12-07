@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { getClient, query } from '../config/db';
 import { randomInt } from 'crypto';
 import { generateToken, AuthenticatedRequest } from '../middleware/authMiddleware';
+import { deleteBlobUrls, isVercelBlobUrl, uploadDataUrlToBlob } from '../services/blobService';
 
 function generateRefKey(length = 5): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -13,12 +14,23 @@ function generateRefKey(length = 5): string {
   return result;
 }
 
-export function formatPhoto(photoCol: any): string {
+export function resolveUserPhoto(photoUrl: any, hasLegacyPhoto: boolean, userId: number): string {
+  if (typeof photoUrl === 'string' && photoUrl.trim().length > 0) {
+    return photoUrl.trim();
+  }
+  return hasLegacyPhoto ? `/api/users/${userId}/photo` : '';
+}
+
+export function formatPhoto(photoCol: any, photoUrl?: string | null): string {
+  if (typeof photoUrl === 'string' && photoUrl.trim().length > 0) {
+    return photoUrl.trim();
+  }
   if (!photoCol) return '';
   if (Buffer.isBuffer(photoCol)) {
     return `data:image/jpeg;base64,${photoCol.toString('base64')}`;
   }
   if (typeof photoCol === 'string') {
+    if (photoCol.startsWith('https://') || photoCol.startsWith('http://')) return photoCol;
     if (photoCol.startsWith('data:image')) return photoCol;
     if (photoCol.startsWith('\\x')) {
       const buf = Buffer.from(photoCol.slice(2), 'hex');
@@ -121,7 +133,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
         isActive: u.us_isactive === 1,
         upiId: u.us_upi_id || '',
         whatsAppNo: u.us_whatsapp_no || u.us_phone_number,
-        photo: formatPhoto(u.us_photo)
+        photo: formatPhoto(u.us_photo, u.us_photo_url)
       },
       family: u.us_family_id ? {
         id: u.us_family_id,
@@ -289,7 +301,7 @@ export const getMe = async (req: AuthenticatedRequest, res: Response): Promise<v
     const userRes = await query(
       `SELECT u.us_id, u.us_name, u.us_login_name, u.us_email_add, u.us_phone_number,
               u.us_is_admin, u.us_approve_status, u.us_family_id, u.us_isactive,
-              u.us_upi_id, u.us_whatsapp_no,
+              u.us_upi_id, u.us_whatsapp_no, u.us_photo_url as "photoUrl",
               CASE WHEN u.us_photo IS NOT NULL AND length(u.us_photo) > 0 THEN true ELSE false END as "hasPhoto",
               f.fam_name, f.fam_ref_key, f.fam_home_name, f.fam_home_location,
               f.fam_electric_bill_number, f.fam_home_owner_name, f.fam_home_owner_mobile,
@@ -315,6 +327,7 @@ export const getMe = async (req: AuthenticatedRequest, res: Response): Promise<v
                 us_phone_number as "phoneNumber", us_is_admin as "isAdmin",
                 us_approve_status as "approveStatus", us_isactive as "isActive",
                 us_upi_id as "upiId", us_whatsapp_no as "whatsAppNo",
+                us_photo_url as "photoUrl",
                 CASE WHEN us_photo IS NOT NULL AND length(us_photo) > 0 THEN true ELSE false END as "hasPhoto"
          FROM expance.tbluser
          WHERE us_family_id = $1 AND us_approve_status = 1
@@ -331,7 +344,7 @@ export const getMe = async (req: AuthenticatedRequest, res: Response): Promise<v
         isActive: m.isActive === 1 || m.isActive === true,
         upiId: m.upiId,
         whatsAppNo: m.whatsAppNo,
-        photo: m.hasPhoto ? `/api/users/${m.id}/photo` : null
+        photo: resolveUserPhoto(m.photoUrl, m.hasPhoto, m.id) || null
       }));
     }
 
@@ -349,7 +362,7 @@ export const getMe = async (req: AuthenticatedRequest, res: Response): Promise<v
         isActive: u.us_isactive === 1,
         upiId: u.us_upi_id || '',
         whatsAppNo: u.us_whatsapp_no || u.us_phone_number,
-        photo: u.hasPhoto ? `/api/users/${u.us_id}/photo` : null
+        photo: resolveUserPhoto(u.photoUrl, u.hasPhoto, u.us_id) || null
       },
       family: u.us_family_id ? {
         id: u.us_family_id,
@@ -402,17 +415,52 @@ export const updateProfile = async (req: AuthenticatedRequest, res: Response): P
       updateFields.push(`us_whatsapp_no = $${idx++}`);
       values.push(whatsAppNo.trim());
     }
+    let oldPhotoUrlToDelete: string | null = null;
     if (photo !== undefined) {
-      updateFields.push(`us_photo = $${idx++}`);
+      const existingRes = await query(
+        'SELECT us_photo_url, us_family_id FROM expance.tbluser WHERE us_id = $1',
+        [userId]
+      );
+      const existingPhotoUrl = existingRes.rows[0]?.us_photo_url || null;
+      const famId = existingRes.rows[0]?.us_family_id || req.user!.familyId || 0;
+
       if (!photo || photo === '') {
+        updateFields.push(`us_photo_url = $${idx++}`);
         values.push(null);
-      } else if (Buffer.isBuffer(photo)) {
-        values.push(photo);
+        updateFields.push(`us_photo = $${idx++}`);
+        values.push(null);
+        if (existingPhotoUrl) oldPhotoUrlToDelete = existingPhotoUrl;
+      } else if (typeof photo === 'string' && photo.startsWith('/api/users/')) {
+        // Unchanged relative fallback URL: keep existing DB photo untouched
+      } else if (isVercelBlobUrl(photo) || (typeof photo === 'string' && /^https?:\/\//i.test(photo))) {
+        const cleanUrl = photo.trim();
+        updateFields.push(`us_photo_url = $${idx++}`);
+        values.push(cleanUrl);
+        updateFields.push(`us_photo = $${idx++}`);
+        values.push(null);
+        if (existingPhotoUrl && existingPhotoUrl !== cleanUrl) {
+          oldPhotoUrlToDelete = existingPhotoUrl;
+        }
       } else if (typeof photo === 'string') {
-        const base64Data = photo.replace(/^data:image\/\w+;base64,/, '');
-        values.push(Buffer.from(base64Data, 'base64'));
-      } else {
-        values.push(null);
+        const uploaded = await uploadDataUrlToBlob(
+          photo,
+          `avatars/fam-${famId}`,
+          `avatar_${userId}.jpg`,
+          'image/jpeg'
+        );
+        if (isVercelBlobUrl(uploaded.url)) {
+          updateFields.push(`us_photo_url = $${idx++}`);
+          values.push(uploaded.url);
+          updateFields.push(`us_photo = $${idx++}`);
+          values.push(null);
+          if (existingPhotoUrl && existingPhotoUrl !== uploaded.url) {
+            oldPhotoUrlToDelete = existingPhotoUrl;
+          }
+        } else {
+          const base64Data = photo.replace(/^data:image\/\w+;base64,/, '');
+          updateFields.push(`us_photo = $${idx++}`);
+          values.push(Buffer.from(base64Data, 'base64'));
+        }
       }
     }
     if (password) {
@@ -436,6 +484,10 @@ export const updateProfile = async (req: AuthenticatedRequest, res: Response): P
       values
     );
 
+    if (oldPhotoUrlToDelete) {
+      await deleteBlobUrls([oldPhotoUrlToDelete]);
+    }
+
     res.json({ success: true, message: 'Profile updated successfully.' });
   } catch (error) {
     console.error('updateProfile error:', error);
@@ -450,12 +502,21 @@ export const getUserPhoto = async (req: Request, res: Response): Promise<void> =
       res.status(400).send('Invalid user ID');
       return;
     }
-    const result = await query('SELECT us_photo FROM expance.tbluser WHERE us_id = $1', [userId]);
-    if (result.rows.length === 0 || !result.rows[0].us_photo) {
+    const result = await query('SELECT us_photo_url, us_photo FROM expance.tbluser WHERE us_id = $1', [userId]);
+    if (result.rows.length === 0) {
       res.status(404).send('Photo not found');
       return;
     }
-    const photo = result.rows[0].us_photo;
+    const { us_photo_url: photoUrl, us_photo: photo } = result.rows[0];
+    if (photoUrl) {
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.redirect(302, photoUrl);
+      return;
+    }
+    if (!photo) {
+      res.status(404).send('Photo not found');
+      return;
+    }
     let buffer: Buffer;
     if (Buffer.isBuffer(photo)) {
       buffer = photo;

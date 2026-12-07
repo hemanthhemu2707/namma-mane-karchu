@@ -32,6 +32,7 @@ import { generateReminderCard, generateReceiptCard } from '../utils/imageCardGen
 import { UpiPaymentModal } from '../components/UpiPaymentModal';
 import { openWhatsAppReminder } from '../utils/whatsappReminder';
 import { isValidUpi, isValidPhone } from '../utils/validation';
+import { compressImageToBlob, uploadFileToBlob } from '../utils/blobUpload';
 
 export interface SettlementsViewProps {
   onNavigateToTab?: (tab: string) => void;
@@ -242,18 +243,31 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
     }
   }, [historyPreset, historyStatus, historyMemberId, activeTab]);
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>, target: 'proof' | 'record') => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, target: 'proof' | 'record') => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        if (target === 'proof') {
-          setReceiptImage(reader.result as string);
-        } else {
-          setRecordReceiptImage(reader.result as string);
-        }
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+
+    try {
+      setIsSubmitting(true);
+      const isImage = file.type.startsWith('image/');
+      const payloadBlob = isImage ? await compressImageToBlob(file, 1200, 0.78) : file;
+      const uploaded = await uploadFileToBlob(
+        payloadBlob,
+        'receipts',
+        user?.familyId || 0,
+        file.name
+      );
+      if (target === 'proof') {
+        setReceiptImage(uploaded.url);
+      } else {
+        setRecordReceiptImage(uploaded.url);
+      }
+    } catch (err: any) {
+      console.error('Failed to upload receipt:', err);
+      alert(err?.message || 'Failed to upload receipt screenshot.');
+    } finally {
+      setIsSubmitting(false);
+      e.target.value = '';
     }
   };
 

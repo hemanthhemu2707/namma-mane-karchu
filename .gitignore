@@ -25,3 +25,5 @@ playwright-report/
 test-results/
 screenshots/
 scripts/cloud_bundle/
+
+.env*

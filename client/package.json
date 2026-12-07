@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@family-expense-tracker/shared": "*",
+    "@vercel/blob": "^2.9.0",
     "canvas-confetti": "^1.9.2",
     "chart.js": "^4.4.2",
     "html2canvas": "^1.4.1",

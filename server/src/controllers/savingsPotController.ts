@@ -25,7 +25,8 @@ export const getSavingsPots = async (req: AuthenticatedRequest, res: Response): 
     // Fetch contributions list for all pots
     const contSql = `
       SELECT c.id, c.pot_id as "potId", c.amount, c.notes, c.created_at as "createdAt",
-             u.us_name as "userName", u.us_photo as "userPhoto"
+             u.us_name as "userName",
+             COALESCE(NULLIF(u.us_photo_url, ''), CASE WHEN u.us_photo IS NOT NULL AND length(u.us_photo) > 0 THEN '/api/users/' || u.us_id || '/photo' ELSE '' END) as "userPhoto"
       FROM expance.tbl_savings_contributions c
       JOIN expance.tbl_savings_pots p ON c.pot_id = p.id
       LEFT JOIN expance.tbluser u ON c.user_id = u.us_id

@@ -28,11 +28,14 @@ import {
 import { BottomSheet } from '../components/BottomSheet';
 import { ReachableSelect, ReachableOption } from '../components/ReachableSelect';
 import { AppLoader } from '../components/AppLoader';
+import { uploadFileToBlob, compressImageToBlob, downloadBlobOrDataUrl } from '../utils/blobUpload';
 
 export interface VaultFileItem {
   name: string;
   mimeType: string;
   data: string;
+  url?: string;
+  downloadUrl?: string;
   size?: number;
 }
 
@@ -55,6 +58,7 @@ export const VaultView: React.FC = () => {
   const [newServiceContact, setNewServiceContact] = useState<string>('');
   const [newDescription, setNewDescription] = useState<string>('');
   const [newFiles, setNewFiles] = useState<VaultFileItem[]>([]);
+  const [isUploadingFiles, setIsUploadingFiles] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -114,89 +118,41 @@ export const VaultView: React.FC = () => {
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   };
 
-  const readFileAsVaultItem = (file: File): Promise<VaultFileItem> => {
-    return new Promise((resolve) => {
-      // Check PDF file size limit (3.5MB max for fast cloud storage)
-      if (file.type === 'application/pdf' && file.size > 3.5 * 1024 * 1024) {
-        alert(`"${file.name}" exceeds 3.5MB limit. Please select a smaller or compressed PDF.`);
-        return;
-      }
+  const uploadVaultFileItem = async (file: File): Promise<VaultFileItem | null> => {
+    const maxBytes = 10 * 1024 * 1024; // 10 MB Vercel Blob file limit
+    if (file.size > maxBytes) {
+      setSaveError(`"${file.name}" exceeds the 10MB limit. Please select a smaller file.`);
+      return null;
+    }
 
-      const isImage = file.type.startsWith('image/');
-      const reader = new FileReader();
+    const isImage = file.type.startsWith('image/');
+    const payloadBlob = isImage ? await compressImageToBlob(file, 1200, 0.72) : file;
+    const uploaded = await uploadFileToBlob(
+      payloadBlob,
+      'vault',
+      family?.id || 0,
+      file.name
+    );
 
-      if (isImage) {
-        reader.onload = (e) => {
-          const img = new Image();
-          img.onload = () => {
-            // Compress down to 1200px max dimension and 0.68 quality (approx 120-180KB each)
-            const maxDim = 1200;
-            let width = img.width;
-            let height = img.height;
-            if (width > maxDim || height > maxDim) {
-              if (width > height) {
-                height = Math.round((height * maxDim) / width);
-                width = maxDim;
-              } else {
-                width = Math.round((width * maxDim) / height);
-                height = maxDim;
-              }
-            }
-            const canvas = document.createElement('canvas');
-            canvas.width = width;
-            canvas.height = height;
-            const ctx = canvas.getContext('2d');
-            if (ctx) {
-              ctx.drawImage(img, 0, 0, width, height);
-              const dataUrl = canvas.toDataURL('image/jpeg', 0.68);
-              resolve({
-                name: file.name,
-                mimeType: 'image/jpeg',
-                data: dataUrl,
-                size: Math.round((dataUrl.length * 3) / 4)
-              });
-              return;
-            }
-            resolve({
-              name: file.name,
-              mimeType: file.type || 'image/jpeg',
-              data: e.target?.result as string,
-              size: file.size
-            });
-          };
-          img.onerror = () => {
-            resolve({
-              name: file.name,
-              mimeType: file.type || 'image/jpeg',
-              data: e.target?.result as string,
-              size: file.size
-            });
-          };
-          img.src = e.target?.result as string;
-        };
-        reader.readAsDataURL(file);
-      } else {
-        reader.onload = (e) => {
-          resolve({
-            name: file.name,
-            mimeType: file.type || 'application/pdf',
-            data: e.target?.result as string,
-            size: file.size
-          });
-        };
-        reader.readAsDataURL(file);
-      }
-    });
+    return {
+      name: file.name,
+      mimeType: isImage ? 'image/jpeg' : (uploaded.contentType || file.type || 'application/pdf'),
+      data: uploaded.url,
+      url: uploaded.url,
+      downloadUrl: uploaded.downloadUrl,
+      size: payloadBlob.size || file.size
+    };
   };
 
   const shareVaultFile = async (file: VaultFileItem) => {
     try {
-      const isPdf = file.mimeType?.includes('pdf') || file.data?.startsWith('data:application/pdf');
+      const fileUrl = file.url || file.data;
+      const isPdf = file.mimeType?.includes('pdf') || fileUrl?.startsWith('data:application/pdf') || fileUrl?.toLowerCase().includes('.pdf');
       const mime = isPdf ? 'application/pdf' : 'image/jpeg';
       const ext = isPdf ? '.pdf' : '.jpg';
       const cleanName = file.name ? (file.name.includes('.') ? file.name : `${file.name}${ext}`) : `document${ext}`;
 
-      const res = await fetch(file.data);
+      const res = await fetch(fileUrl);
       const blob = await res.blob();
       const fileObj = new window.File([blob], cleanName, { type: mime });
 
@@ -208,13 +164,7 @@ export const VaultView: React.FC = () => {
         return;
       }
 
-      // Fallback: download
-      const a = document.createElement('a');
-      a.href = file.data;
-      a.download = cleanName;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
+      await downloadBlobOrDataUrl(file.downloadUrl || fileUrl, cleanName);
     } catch (err: any) {
       if (err?.name !== 'AbortError') {
         console.error('Failed to share file:', err);
@@ -227,15 +177,20 @@ export const VaultView: React.FC = () => {
     if (!selectedFiles || selectedFiles.length === 0) return;
 
     setSaveError(null);
-    const filePromises: Promise<VaultFileItem>[] = [];
-    for (let i = 0; i < selectedFiles.length; i++) {
-      filePromises.push(readFileAsVaultItem(selectedFiles[i]));
+    setIsUploadingFiles(true);
+    try {
+      const loaded = await Promise.all(
+        Array.from(selectedFiles).map((file) => uploadVaultFileItem(file))
+      );
+      const valid = loaded.filter((item): item is VaultFileItem => Boolean(item));
+      setNewFiles((prev) => [...prev, ...valid]);
+    } catch (err: any) {
+      console.error('Failed to upload vault files:', err);
+      setSaveError(err?.message || 'Failed to upload file(s) to cloud storage.');
+    } finally {
+      setIsUploadingFiles(false);
+      e.target.value = '';
     }
-
-    const loaded = await Promise.all(filePromises);
-    const valid = loaded.filter(Boolean);
-    setNewFiles((prev) => [...prev, ...valid]);
-    e.target.value = '';
   };
 
   const handleRemoveNewFile = (index: number) => {
@@ -290,11 +245,11 @@ export const VaultView: React.FC = () => {
 
     try {
       setIsUpdatingFiles(true);
-      const filePromises: Promise<VaultFileItem>[] = [];
-      for (let i = 0; i < selectedFiles.length; i++) {
-        filePromises.push(readFileAsVaultItem(selectedFiles[i]));
-      }
-      const newItems = await Promise.all(filePromises);
+      const loaded = await Promise.all(
+        Array.from(selectedFiles).map((file) => uploadVaultFileItem(file))
+      );
+      const newItems = loaded.filter((item): item is VaultFileItem => Boolean(item));
+      if (newItems.length === 0) return;
       const existingFiles: VaultFileItem[] = inspectedDoc.files || [];
       const updatedFiles = [...existingFiles, ...newItems];
 
@@ -824,18 +779,21 @@ export const VaultView: React.FC = () => {
                 multiple
                 accept="image/*,application/pdf"
                 onChange={handleMultipleFilesUpload}
+                disabled={isUploadingFiles}
                 style={{
                   position: 'absolute',
                   inset: 0,
                   opacity: 0,
                   width: '100%',
                   height: '100%',
-                  cursor: 'pointer'
+                  cursor: isUploadingFiles ? 'wait' : 'pointer'
                 }}
               />
               <UploadCloud size={28} color="var(--primary)" style={{ margin: '0 auto 6px auto' }} />
               <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>
-                {newFiles.length > 0 ? '+ Tap to add more files' : 'Tap to select document files'}
+                {isUploadingFiles
+                  ? 'Uploading files to Vercel Blob...'
+                  : (newFiles.length > 0 ? '+ Tap to add more files' : 'Tap to select document files')}
               </div>
               <span style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 2, display: 'block' }}>
                 Select multiple photos or PDFs (up to 10MB per file)
@@ -996,12 +954,14 @@ export const VaultView: React.FC = () => {
           <button
             type="submit"
             className="btn-primary"
-            disabled={isSubmitting}
+            disabled={isSubmitting || isUploadingFiles}
             style={{ width: '100%', marginTop: 6 }}
           >
-            {isSubmitting
-              ? 'Saving Document...'
-              : `Save to Vault ${newFiles.length > 0 ? `(${newFiles.length} ${newFiles.length === 1 ? 'file' : 'files'})` : ''}`}
+            {isUploadingFiles
+              ? 'Uploading files...'
+              : isSubmitting
+                ? 'Saving Document...'
+                : `Save to Vault ${newFiles.length > 0 ? `(${newFiles.length} ${newFiles.length === 1 ? 'file' : 'files'})` : ''}`}
           </button>
         </form>
       </BottomSheet>
@@ -1158,7 +1118,11 @@ export const VaultView: React.FC = () => {
                 return (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     {filesList.map((file, idx) => {
-                      const isImg = file.mimeType?.startsWith('image/') || file.data?.startsWith('data:image');
+                      const fileUrl = file.url || file.data;
+                      const isImg =
+                        file.mimeType?.startsWith('image/') ||
+                        fileUrl?.startsWith('data:image') ||
+                        /\.(jpe?g|png|webp|gif|heic)(\?|$)/i.test(fileUrl || '');
 
                       return (
                         <div
@@ -1213,16 +1177,15 @@ export const VaultView: React.FC = () => {
                                 <span>Share</span>
                               </button>
 
-                              {/* Download link */}
-                              <a
-                                href={file.data}
-                                download={file.name || `document_${idx + 1}`}
+                              {/* Download button */}
+                              <button
+                                type="button"
+                                onClick={() => downloadBlobOrDataUrl(file.downloadUrl || fileUrl, file.name || `document_${idx + 1}`)}
                                 className="btn-secondary"
                                 style={{
                                   minHeight: 30,
                                   padding: '0 8px',
                                   fontSize: 11,
-                                  textDecoration: 'none',
                                   display: 'inline-flex',
                                   alignItems: 'center',
                                   gap: 4
@@ -1231,7 +1194,7 @@ export const VaultView: React.FC = () => {
                               >
                                 <Download size={13} />
                                 <span>Save</span>
-                              </a>
+                              </button>
 
                               {/* Remove individual file */}
                               {filesList.length > 1 && (

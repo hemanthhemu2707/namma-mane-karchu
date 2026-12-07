@@ -4,6 +4,7 @@ import { api } from '../api/client';
 import { AppearanceSettingsView } from '../components/Settings/AppearanceSettingsView';
 import { PushNotificationCard } from '../components/PushNotificationCard';
 import { isValidUpi, isValidPhone } from '../utils/validation';
+import { compressImageToBlob, uploadFileToBlob } from '../utils/blobUpload';
 import {
   User,
   Mail,
@@ -66,8 +67,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onBack }) => {
     }
   }, [user]);
 
-  // Handle Photo selection and client-side compression to lightweight JPEG data URI + immediate DB save as raw binary
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Handle Photo selection, compress client-side, and upload directly to Vercel Blob
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -76,54 +77,28 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onBack }) => {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const img = new Image();
-      img.onload = async () => {
-        // Create canvas to scale down to max 360x360
-        const canvas = document.createElement('canvas');
-        const maxDim = 360;
-        let width = img.width;
-        let height = img.height;
-
-        if (width > height) {
-          if (width > maxDim) {
-            height = Math.round((height * maxDim) / width);
-            width = maxDim;
-          }
-        } else {
-          if (height > maxDim) {
-            width = Math.round((width * maxDim) / height);
-            height = maxDim;
-          }
-        }
-
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.drawImage(img, 0, 0, width, height);
-          const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
-          setPhoto(compressedDataUrl);
-
-          // Auto-save photo to database as Raw Binary Data (BYTEA)
-          try {
-            setIsSaving(true);
-            await api.updateProfile({ photo: compressedDataUrl });
-            await refreshProfile();
-            setSaveSuccess('Profile photo uploaded and saved successfully!');
-            setTimeout(() => setSaveSuccess(null), 3500);
-          } catch (err: any) {
-            console.error('Failed to save photo:', err);
-            setSaveError(err.message || 'Failed to save photo to database.');
-          } finally {
-            setIsSaving(false);
-          }
-        }
-      };
-      img.src = event.target?.result as string;
-    };
-    reader.readAsDataURL(file);
+    try {
+      setIsSaving(true);
+      setSaveError(null);
+      const compressedBlob = await compressImageToBlob(file, 360, 0.85);
+      const uploaded = await uploadFileToBlob(
+        compressedBlob,
+        'avatars',
+        user?.familyId || 0,
+        `avatar_${user?.id || 'user'}.jpg`
+      );
+      setPhoto(uploaded.url);
+      await api.updateProfile({ photo: uploaded.url });
+      await refreshProfile();
+      setSaveSuccess('Profile photo uploaded to cloud storage!');
+      setTimeout(() => setSaveSuccess(null), 3500);
+    } catch (err: any) {
+      console.error('Failed to upload photo:', err);
+      setSaveError(err.message || 'Failed to upload profile photo.');
+    } finally {
+      setIsSaving(false);
+      e.target.value = '';
+    }
   };
 
   const handleRemovePhoto = async () => {

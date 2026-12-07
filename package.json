@@ -23,7 +23,8 @@
     "db:init": "node scripts/init_target_db.js",
     "db:optimize": "node scripts/optimize_indexes.js",
     "db:inspect": "node scripts/inspect_db_schema.js",
-    "db:migrate:neon": "node scripts/migrate_to_neon.js"
+    "db:migrate:neon": "node scripts/migrate_to_neon.js",
+    "db:migrate:blob": "node scripts/migrate_files_to_blob.js"
   },
   "dependencies": {
     "@types/qrcode": "^1.5.6",

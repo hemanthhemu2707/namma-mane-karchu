@@ -41,7 +41,8 @@ CREATE TABLE IF NOT EXISTS expance.tbluser (
     us_upi_id VARCHAR(100) DEFAULT 'NA',
     us_whatsapp_no VARCHAR(20) DEFAULT 'NA',
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
-    us_photo BYTEA
+    us_photo BYTEA,
+    us_photo_url TEXT
 );
 
 -- 3. Expense Categories

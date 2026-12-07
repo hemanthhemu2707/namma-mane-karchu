@@ -12,7 +12,7 @@ import {
 } from '../services/whatsappWebService';
 import { query } from '../config/db';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
-import { formatPhoto } from './authController';
+import { formatPhoto, resolveUserPhoto } from './authController';
 
 // 1. Get Household Admin Settings
 export const getHouseholdSettings = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
@@ -49,6 +49,7 @@ export const getHouseholdSettings = async (req: AuthenticatedRequest, res: Respo
                 us_phone_number as "phoneNumber", us_is_admin as "isAdmin",
                 us_approve_status as "approveStatus", us_isactive as "isActive",
                 us_upi_id as "upiId", us_whatsapp_no as "whatsAppNo",
+                us_photo_url as "photoUrl",
                 CASE WHEN us_photo IS NOT NULL AND length(us_photo) > 0 THEN true ELSE false END as "hasPhoto"
          FROM expance.tbluser
          WHERE us_family_id = $1 AND us_approve_status = 1
@@ -66,7 +67,7 @@ export const getHouseholdSettings = async (req: AuthenticatedRequest, res: Respo
       ...m,
       isAdmin: m.isAdmin === 1 || m.isAdmin === true,
       isActive: m.isActive === 1 || m.isActive === true,
-      photo: m.hasPhoto ? `/api/users/${m.id}/photo` : null
+      photo: resolveUserPhoto(m.photoUrl, m.hasPhoto, m.id) || null
     }));
 
     res.json({
@@ -139,7 +140,7 @@ export const getPendingMembers = async (req: AuthenticatedRequest, res: Response
     const familyId = req.user!.familyId;
     const result = await query(
       `SELECT us_id as id, us_name as name, us_email_add as email,
-              us_phone_number as "phoneNumber", us_photo as "photo", created_at as "createdAt"
+              us_phone_number as "phoneNumber", us_photo as "photo", us_photo_url as "photoUrl", created_at as "createdAt"
        FROM expance.tbluser
        WHERE us_family_id = $1 AND us_approve_status = 0
        ORDER BY created_at DESC`,
@@ -147,7 +148,7 @@ export const getPendingMembers = async (req: AuthenticatedRequest, res: Response
     );
     const pendingMembers = result.rows.map(m => ({
       ...m,
-      photo: formatPhoto(m.photo)
+      photo: formatPhoto(m.photo, m.photoUrl)
     }));
     res.json({ success: true, pendingMembers });
   } catch (error) {

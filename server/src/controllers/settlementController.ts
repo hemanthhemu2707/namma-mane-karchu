@@ -2,7 +2,8 @@ import { Response } from 'express';
 import { getClient, query } from '../config/db';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
 import { minimizeDebts, roundCurrency } from '@family-expense-tracker/shared';
-import { formatPhoto } from './authController';
+import { resolveUserPhoto } from './authController';
+import { uploadDataUrlToBlob, isVercelBlobUrl } from '../services/blobService';
 import { sendPushToFamily } from './pushController';
 import { invalidateMetricsCache } from './expenseController';
 
@@ -126,6 +127,7 @@ export const getMonthlySettlementReport = async (req: AuthenticatedRequest, res:
         `SELECT us_id as id, us_name as name, us_email_add as email,
                 us_phone_number as "phoneNumber", us_upi_id as "upiId",
                 us_whatsapp_no as "whatsAppNo", us_isactive as "isActive",
+                us_photo_url as "photoUrl",
                 CASE WHEN us_photo IS NOT NULL AND length(us_photo) > 0 THEN true ELSE false END as "hasPhoto"
          FROM expance.tbluser
          WHERE us_family_id = $1 AND us_approve_status = 1
@@ -158,7 +160,7 @@ export const getMonthlySettlementReport = async (req: AuthenticatedRequest, res:
 
     const members = membersRes.rows.map(m => ({
       ...m,
-      photo: formatPhoto(m.photo)
+      photo: resolveUserPhoto(m.photoUrl, m.hasPhoto, m.id)
     }));
     const memberMap = new Map<number, any>(members.map(m => [m.id, m]));
 
@@ -204,7 +206,7 @@ export const getMonthlySettlementReport = async (req: AuthenticatedRequest, res:
         upiId: m.upiId,
         phoneNumber: m.phoneNumber,
         whatsAppNo: m.whatsAppNo,
-        photo: m.hasPhoto ? `/api/users/${m.id}/photo` : '',
+        photo: resolveUserPhoto(m.photoUrl, m.hasPhoto, m.id),
         isActive: m.isActive === 1
       };
     });
@@ -373,6 +375,19 @@ export const recordSettlement = async (req: AuthenticatedRequest, res: Response)
 
     const settlementTimestamp = settledAt ? new Date(settledAt) : new Date();
 
+    let resolvedReceiptUrl = receiptData || null;
+    let resolvedReceiptMime = receiptMimeType || null;
+    if (resolvedReceiptUrl && typeof resolvedReceiptUrl === 'string' && !isVercelBlobUrl(resolvedReceiptUrl) && resolvedReceiptUrl.startsWith('data:')) {
+      const uploaded = await uploadDataUrlToBlob(
+        resolvedReceiptUrl,
+        `receipts/fam-${familyId}`,
+        `settlement_${currentUserId}_${Date.now()}`,
+        resolvedReceiptMime || 'image/jpeg'
+      );
+      resolvedReceiptUrl = uploaded.url;
+      resolvedReceiptMime = uploaded.mimeType || resolvedReceiptMime;
+    }
+
     const result = await client.query(
       `INSERT INTO expance.tbl_settlement_history (
         fam_id, from_user_id, to_user_id, amount, payment_mode,
@@ -387,8 +402,8 @@ export const recordSettlement = async (req: AuthenticatedRequest, res: Response)
         paymentMode,
         transactionRef || null,
         notes || '',
-        receiptData || null,
-        receiptMimeType || null,
+        resolvedReceiptUrl,
+        resolvedReceiptMime,
         settlementTimestamp
       ]
     );
@@ -552,9 +567,11 @@ export const getSettlementHistory = async (req: AuthenticatedRequest, res: Respo
       SELECT s.settle_id as "settleId", s.fam_id as "famId",
              s.from_user_id as "fromUserId", fu.us_name as "fromUserName", fu.us_phone_number as "fromUserPhone",
              fu.us_upi_id as "fromUserUpi", fu.us_whatsapp_no as "fromUserWhatsApp",
+             fu.us_photo_url as "fromPhotoUrl",
              CASE WHEN fu.us_photo IS NOT NULL AND length(fu.us_photo) > 0 THEN true ELSE false END as "fromHasPhoto",
              s.to_user_id as "toUserId", tu.us_name as "toUserName", tu.us_upi_id as "toUserUpi",
              tu.us_phone_number as "toUserPhone", tu.us_whatsapp_no as "toUserWhatsApp",
+             tu.us_photo_url as "toPhotoUrl",
              CASE WHEN tu.us_photo IS NOT NULL AND length(tu.us_photo) > 0 THEN true ELSE false END as "toHasPhoto",
              s.amount, s.payment_mode as "paymentMode", s.transaction_ref as "transactionRef",
              s.notes, s.status, s.receipt_data as "receiptData", s.receipt_mime_type as "receiptMimeType",
@@ -573,8 +590,8 @@ export const getSettlementHistory = async (req: AuthenticatedRequest, res: Respo
     const result = await query(querySql, params);
     const history = result.rows.map(h => ({
       ...h,
-      fromUserPhoto: h.fromHasPhoto ? `/api/users/${h.fromUserId}/photo` : null,
-      toUserPhoto: h.toHasPhoto ? `/api/users/${h.toUserId}/photo` : null,
+      fromUserPhoto: resolveUserPhoto(h.fromPhotoUrl, h.fromHasPhoto, h.fromUserId) || null,
+      toUserPhoto: resolveUserPhoto(h.toPhotoUrl, h.toHasPhoto, h.toUserId) || null,
       amount: parseFloat(h.amount)
     }));
 

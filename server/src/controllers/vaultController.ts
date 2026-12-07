@@ -1,6 +1,95 @@
 import { Response } from 'express';
 import { query } from '../config/db';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
+import {
+  collectDocumentBlobUrls,
+  deleteBlobUrls,
+  isVercelBlobUrl,
+  uploadDataUrlToBlob
+} from '../services/blobService';
+
+interface VaultStoredFile {
+  name: string;
+  mimeType: string;
+  data: string;
+  url?: string;
+  downloadUrl?: string;
+  size?: number;
+}
+
+/**
+ * Ensures any base64 file payloads are uploaded to Vercel Blob so only CDN URLs
+ * are persisted in PostgreSQL.
+ */
+async function normalizeVaultFilesToBlob(
+  files: any,
+  fileData: string | null | undefined,
+  fileName: string | null | undefined,
+  mimeType: string | null | undefined,
+  familyId: number
+): Promise<VaultStoredFile[]> {
+  const rawItems: Array<{ name: string; mimeType: string; data: string; downloadUrl?: string; size?: number }> = [];
+
+  if (Array.isArray(files) && files.length > 0) {
+    files.forEach((f: any, idx: number) => {
+      const src = f?.url || f?.data;
+      if (f && src) {
+        rawItems.push({
+          name: f.name || `file_${idx + 1}`,
+          mimeType:
+            f.mimeType ||
+            (String(src).startsWith('data:application/pdf') || String(src).toLowerCase().includes('.pdf')
+              ? 'application/pdf'
+              : 'image/jpeg'),
+          data: src,
+          downloadUrl: f.downloadUrl,
+          size: f.size || undefined
+        });
+      }
+    });
+  } else if (fileData) {
+    rawItems.push({
+      name: fileName || 'document',
+      mimeType:
+        mimeType ||
+        (String(fileData).startsWith('data:application/pdf') || String(fileData).toLowerCase().includes('.pdf')
+          ? 'application/pdf'
+          : 'image/jpeg'),
+      data: fileData
+    });
+  }
+
+  const normalized: VaultStoredFile[] = [];
+  for (const item of rawItems) {
+    if (isVercelBlobUrl(item.data) || /^https?:\/\//i.test(item.data)) {
+      normalized.push({
+        name: item.name,
+        mimeType: item.mimeType,
+        data: item.data,
+        url: item.data,
+        downloadUrl: item.downloadUrl || `${item.data}${item.data.includes('?') ? '&' : '?'}download=1`,
+        size: item.size
+      });
+    } else {
+      const uploaded = await uploadDataUrlToBlob(
+        item.data,
+        `vault/fam-${familyId}`,
+        item.name,
+        item.mimeType
+      );
+      normalized.push({
+        name: item.name,
+        mimeType: uploaded.mimeType || item.mimeType,
+        data: uploaded.url,
+        url: uploaded.url,
+        downloadUrl: isVercelBlobUrl(uploaded.url) ? `${uploaded.url}?download=1` : undefined,
+        size: item.size || uploaded.size
+      });
+    }
+  }
+
+  return normalized;
+}
 
 export const getDocuments = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
@@ -45,7 +134,8 @@ export const getDocuments = async (req: AuthenticatedRequest, res: Response): Pr
         files = [{
           name: row.fileName || 'document',
           mimeType: row.mimeType || (row.fileData.startsWith('data:application/pdf') ? 'application/pdf' : 'image/jpeg'),
-          data: row.fileData
+          data: row.fileData,
+          url: isVercelBlobUrl(row.fileData) ? row.fileData : undefined
         }];
       }
       return {
@@ -72,25 +162,7 @@ export const createDocument = async (req: AuthenticatedRequest, res: Response): 
       return;
     }
 
-    let filesList: Array<{ name: string; mimeType: string; data: string; size?: number }> = [];
-
-    if (Array.isArray(files) && files.length > 0) {
-      filesList = files
-        .filter((f: any) => f && f.data)
-        .map((f: any, idx: number) => ({
-          name: f.name || `file_${idx + 1}`,
-          mimeType: f.mimeType || (f.data.startsWith('data:application/pdf') ? 'application/pdf' : 'image/jpeg'),
-          data: f.data,
-          size: f.size || undefined
-        }));
-    } else if (fileData) {
-      filesList = [{
-        name: fileName || 'document',
-        mimeType: mimeType || (fileData.startsWith('data:application/pdf') ? 'application/pdf' : 'image/jpeg'),
-        data: fileData
-      }];
-    }
-
+    const filesList = await normalizeVaultFilesToBlob(files, fileData, fileName, mimeType, familyId);
     const primaryFile = filesList[0] || null;
 
     const result = await query(
@@ -109,7 +181,7 @@ export const createDocument = async (req: AuthenticatedRequest, res: Response): 
         accountOrIdentifier || '',
         primaryFile ? primaryFile.name : (fileName || null),
         primaryFile ? primaryFile.mimeType : (mimeType || null),
-        primaryFile ? primaryFile.data : (fileData || null),
+        primaryFile ? primaryFile.data : null,
         JSON.stringify(filesList),
         warrantyExpiryDate || null,
         amcDueDate || null,
@@ -122,7 +194,8 @@ export const createDocument = async (req: AuthenticatedRequest, res: Response): 
       success: true,
       message: 'Document saved to Home Vault successfully.',
       docId: result.rows[0].doc_id,
-      filesCount: filesList.length
+      filesCount: filesList.length,
+      files: filesList
     });
   } catch (error) {
     console.error('createDocument error:', error);
@@ -137,7 +210,7 @@ export const updateDocument = async (req: AuthenticatedRequest, res: Response): 
     const { category, title, description, accountOrIdentifier, fileName, mimeType, fileData, files, warrantyExpiryDate, amcDueDate, serviceContact } = req.body;
 
     const checkRes = await query(
-      'SELECT doc_id FROM expance.tbl_home_documents WHERE doc_id = $1 AND fam_id = $2',
+      'SELECT doc_id, file_data, files FROM expance.tbl_home_documents WHERE doc_id = $1 AND fam_id = $2',
       [Number(docId), familyId]
     );
 
@@ -146,25 +219,22 @@ export const updateDocument = async (req: AuthenticatedRequest, res: Response): 
       return;
     }
 
-    let filesList: Array<{ name: string; mimeType: string; data: string; size?: number }> | null = null;
-    let primaryFile: { name: string; mimeType: string; data: string } | null = null;
+    const existingDoc = checkRes.rows[0];
+    let filesList: VaultStoredFile[] | null = null;
+    let primaryFile: VaultStoredFile | null = null;
 
     if (files !== undefined && Array.isArray(files)) {
-      filesList = files
-        .filter((f: any) => f && f.data)
-        .map((f: any, idx: number) => ({
-          name: f.name || `file_${idx + 1}`,
-          mimeType: f.mimeType || (f.data.startsWith('data:application/pdf') ? 'application/pdf' : 'image/jpeg'),
-          data: f.data,
-          size: f.size || undefined
-        }));
+      filesList = await normalizeVaultFilesToBlob(files, undefined, undefined, undefined, familyId);
+      primaryFile = filesList[0] || null;
+    } else if (fileData !== undefined && fileData !== null) {
+      filesList = await normalizeVaultFilesToBlob(undefined, fileData, fileName, mimeType, familyId);
       primaryFile = filesList[0] || null;
     }
 
     const filesParam = filesList !== null ? JSON.stringify(filesList) : null;
     const primaryName = primaryFile ? primaryFile.name : (fileName !== undefined ? fileName : null);
     const primaryMime = primaryFile ? primaryFile.mimeType : (mimeType !== undefined ? mimeType : null);
-    const primaryData = primaryFile ? primaryFile.data : (fileData !== undefined ? fileData : null);
+    const primaryData = primaryFile ? primaryFile.data : (filesList !== null ? null : (fileData !== undefined ? fileData : null));
 
     await query(
       `UPDATE expance.tbl_home_documents SET
@@ -197,7 +267,17 @@ export const updateDocument = async (req: AuthenticatedRequest, res: Response): 
       ]
     );
 
-    res.json({ success: true, message: 'Document updated successfully.' });
+    // Clean up any removed Vercel Blob objects
+    if (filesList !== null) {
+      const oldUrls = collectDocumentBlobUrls(existingDoc);
+      const keepUrls = new Set(filesList.map((f) => f.url || f.data));
+      const removedUrls = oldUrls.filter((u) => !keepUrls.has(u));
+      if (removedUrls.length > 0) {
+        await deleteBlobUrls(removedUrls);
+      }
+    }
+
+    res.json({ success: true, message: 'Document updated successfully.', files: filesList || undefined });
   } catch (error) {
     console.error('updateDocument error:', error);
     res.status(500).json({ success: false, message: 'Failed to update document.' });
@@ -210,7 +290,7 @@ export const deleteDocument = async (req: AuthenticatedRequest, res: Response): 
     const { docId } = req.params;
 
     const checkRes = await query(
-      'SELECT doc_id FROM expance.tbl_home_documents WHERE doc_id = $1 AND fam_id = $2',
+      'SELECT doc_id, file_data, files FROM expance.tbl_home_documents WHERE doc_id = $1 AND fam_id = $2',
       [Number(docId), familyId]
     );
 
@@ -219,7 +299,10 @@ export const deleteDocument = async (req: AuthenticatedRequest, res: Response): 
       return;
     }
 
+    const blobUrls = collectDocumentBlobUrls(checkRes.rows[0]);
     await query('DELETE FROM expance.tbl_home_documents WHERE doc_id = $1', [Number(docId)]);
+    await deleteBlobUrls(blobUrls);
+
     res.json({ success: true, message: 'Document removed from Home Vault.' });
   } catch (error) {
     console.error('deleteDocument error:', error);

@@ -89,6 +89,10 @@ import {
   settleTrip,
   deleteTrip
 } from './controllers/tripController';
+import {
+  handleBlobUpload,
+  uploadBase64ToBlobEndpoint
+} from './controllers/blobController';
 import { requireAuth, requireAdmin } from './middleware/authMiddleware';
 import { requestPasswordReset, resetPassword } from './controllers/passwordResetController';
 import { initEmailDigestScheduler } from './services/emailService';
@@ -220,6 +224,15 @@ apiRouter.post('/trips', requireAuth, createTrip);
 apiRouter.get('/trips/:id', requireAuth, getTripDetails);
 apiRouter.post('/trips/:id/settle', requireAuth, settleTrip);
 apiRouter.delete('/trips/:id', requireAuth, deleteTrip);
+
+// Vercel Blob File Upload Endpoints
+apiRouter.post(
+  '/blob/upload',
+  (req, res, next) =>
+    req.body?.type === 'blob.upload-completed' ? next() : requireAuth(req, res, next),
+  handleBlobUpload
+);
+apiRouter.post('/blob/upload-base64', requireAuth, uploadBase64ToBlobEndpoint);
 
 // Direct Android Standalone APK Download Route
 apiRouter.get('/download/apk', (req: Request, res: Response) => {
