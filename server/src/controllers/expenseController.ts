@@ -570,7 +570,8 @@ export const getDashboardMetrics = async (req: AuthenticatedRequest, res: Respon
     const userId = req.user!.userId;
     const { startDate, endDate } = req.query;
 
-    const cacheKey = `fam_${familyId}_u_${userId}_${startDate || ''}_${endDate || ''}`;
+    const indiaDays = req.query.indiaDays === '1' && !!startDate && !!endDate;
+    const cacheKey = `fam_${familyId}_u_${userId}_${indiaDays ? 'ist_' : ''}${startDate || ''}_${endDate || ''}`;
     const cached = metricsCache.get(cacheKey);
     if (cached && (Date.now() - cached.timestamp < METRICS_CACHE_TTL_MS)) {
       res.json(cached.payload);
@@ -600,7 +601,10 @@ export const getDashboardMetrics = async (req: AuthenticatedRequest, res: Respon
     let cycleEnd: Date;
     const startDay = bill_cycle_start_day || 1;
 
-    if (startDate && endDate) {
+    if (indiaDays) {
+      cycleStart = new Date(String(startDate) + 'T00:00:00+05:30');
+      cycleEnd = new Date(String(endDate) + 'T23:59:59.999+05:30');
+    } else if (startDate && endDate) {
       cycleStart = new Date(String(startDate));
       cycleEnd = new Date(String(endDate));
       cycleEnd.setHours(23, 59, 59, 999);
@@ -616,6 +620,7 @@ export const getDashboardMetrics = async (req: AuthenticatedRequest, res: Respon
     const prevCycleEnd = new Date(cycleStart.getTime() - 1000);
     const prevCycleStart = new Date(prevCycleEnd.getTime() - cycleDurationMs);
 
+    const calendarDate = indiaDays ? "e_date AT TIME ZONE 'Asia/Kolkata'" : 'e_date';
     const [
       summaryRes,
       monthlyTrendsRes,
@@ -715,13 +720,13 @@ export const getDashboardMetrics = async (req: AuthenticatedRequest, res: Respon
          ORDER BY m.e_price DESC
          LIMIT 5`,
       // Daily Spending Heatmap + Day-of-Week (computed from same rows)
-      `SELECT TO_CHAR(e_date, 'YYYY-MM-DD') as date_str,
-                EXTRACT(DOW FROM e_date)::int as dow,
+      `SELECT TO_CHAR(${calendarDate}, 'YYYY-MM-DD') as date_str,
+                EXTRACT(DOW FROM ${calendarDate})::int as dow,
                 COALESCE(SUM(e_price), 0) as total,
                 COUNT(expense_id) as count
          FROM expance.tblexpencemaster
          WHERE e_fam_id = $1 AND is_active = 1 AND e_date >= $3 AND e_date <= $4
-         GROUP BY TO_CHAR(e_date, 'YYYY-MM-DD'), EXTRACT(DOW FROM e_date)
+         GROUP BY TO_CHAR(${calendarDate}, 'YYYY-MM-DD'), EXTRACT(DOW FROM ${calendarDate})
          ORDER BY date_str ASC`
     ], [familyId, userId, cycleStart, cycleEnd, prevCycleStart, prevCycleEnd]);
 
@@ -794,8 +799,8 @@ export const getDashboardMetrics = async (req: AuthenticatedRequest, res: Respon
     const projectedCycleSpend = roundCurrency(dailyAverage * daysInCycle);
 
     const cycleStats = {
-      cycleStart: cycleStart.toISOString().split('T')[0],
-      cycleEnd: cycleEnd.toISOString().split('T')[0],
+      cycleStart: indiaDays ? String(startDate) : cycleStart.toISOString().split('T')[0],
+      cycleEnd: indiaDays ? String(endDate) : cycleEnd.toISOString().split('T')[0],
       daysInCycle,
       daysElapsed,
       dailyAverage,

@@ -32,6 +32,7 @@ import { BottomSheet } from '../components/BottomSheet';
 import { AnalyticsShareModal } from '../components/AnalyticsShareModal';
 
 interface AnalyticsViewProps {
+  initialWeek?: string;
   onOpenBillGenerator?: () => void;
 }
 
@@ -48,7 +49,7 @@ const CATEGORY_COLORS = [
   '#F97316'
 ];
 
-export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenBillGenerator }) => {
+export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenBillGenerator, initialWeek = '' }) => {
   const { user, family, members } = useAuth();
 
   // Metrics State
@@ -58,8 +59,8 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenBillGenerato
 
   // Feature 1: Timeframe Selection State
   const [timeframe, setTimeframe] = useState<TimeframeMode>('ACTIVE_CYCLE');
-  const [customStart, setCustomStart] = useState<string>('');
-  const [customEnd, setCustomEnd] = useState<string>('');
+  const [customStart, setCustomStart] = useState<string>(initialWeek);
+  const [customEnd, setCustomEnd] = useState<string>(() => initialWeek ? new Date(Date.parse(initialWeek)+6*86400000).toISOString().slice(0,10) : '');
   const [showCustomRangeInput, setShowCustomRangeInput] = useState<boolean>(false);
 
   // Feature 4: Interactive Category Donut Filter
@@ -115,7 +116,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenBillGenerato
 
     if (mode === 'CUSTOM') {
       if (customStart && customEnd) {
-        return { startDate: customStart, endDate: customEnd };
+        return { startDate: customStart, endDate: customEnd, ...(initialWeek ? {indiaDays:true} : {}) };
       }
       return null;
     }
@@ -143,7 +144,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenBillGenerato
   };
 
   useEffect(() => {
-    void loadMetrics('ACTIVE_CYCLE');
+    void loadMetrics(initialWeek ? 'CUSTOM' : 'ACTIVE_CYCLE');
   }, []);
 
   // Load expenses for selected calendar heatmap day
@@ -151,7 +152,9 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenBillGenerato
     setSelectedDayDate(dateStr);
     try {
       setDayExpensesLoading(true);
-      const res = await api.getExpenses({ startDate: dateStr, endDate: dateStr });
+      const res = await api.getExpenses(initialWeek && timeframe === 'CUSTOM'
+        ? {startDate:dateStr+'T00:00:00+05:30',endDate:dateStr+'T23:59:59.999+05:30'}
+        : {startDate:dateStr,endDate:dateStr});
       if (res.success && res.expenses) {
         setDayExpenses(res.expenses);
       } else {

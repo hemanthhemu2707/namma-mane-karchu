@@ -30,7 +30,11 @@ function target(value) {
   try {
     const url = new URL(value, location.origin);
     const tab = url.searchParams.get('tab') || url.hash.slice(1);
-    if (['ledger','settlements','pantry','profile'].includes(tab)) return '/?tab=' + tab;
+    if (url.origin !== location.origin) return '/';
+    const field = tab === 'analytics' ? 'week' : tab === 'ledger' ? 'day' : '';
+    const date = field && url.searchParams.get(field);
+    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) return '/?tab=' + tab + '&' + field + '=' + date;
+    if (['ledger','settlements','pantry','profile','analytics'].includes(tab)) return '/?tab=' + tab;
   } catch {}
   return '/';
 }

@@ -1,3 +1,4 @@
+import { dispatchReminders, indiaDay } from '../services/reminders';
 import { Request, Response } from 'express';
 import nodemailer from 'nodemailer';
 import { sendDailyStatementEmail } from '../services/emailService';
@@ -438,47 +439,47 @@ export const triggerManualDailyDigest = async (req: AuthenticatedRequest, res: R
   }
 };
 
-// 5d. Public / Serverless Cron Trigger for Daily Statement Digest
+// Vercel supplies the deployment secret to both existing daily jobs.
 export const handleCronDailyDigest = async (req: Request, res: Response): Promise<void> => {
   try {
-    const querySlot = req.query.slot as string;
-    let slot: 'MORNING' | 'EVENING' = 'MORNING';
-    if (querySlot === 'EVENING') {
-      slot = 'EVENING';
-    } else if (querySlot !== 'MORNING') {
-      const now = new Date();
-      const istTimeStr = now.toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour12: false });
-      const currentHour = parseInt(istTimeStr.split(':')[0], 10);
-      slot = currentHour >= 14 ? 'EVENING' : 'MORNING';
+    const secret = process.env.CRON_SECRET?.trim();
+    if (!secret || req.headers.authorization !== 'Bearer ' + secret) {
+      res.status(401).json({success:false});
+      return;
     }
-
-    const now = new Date();
-    const todayDate = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }); // YYYY-MM-DD
+    const slot = req.query.slot;
+    if (slot !== 'MORNING' && slot !== 'EVENING') {
+      res.status(400).json({success:false});
+      return;
+    }
+    const todayDate = indiaDay(new Date());
+    // Push does not depend on SMTP configuration. Failures are isolated per channel.
+    const pushes = dispatchReminders(todayDate,slot).catch(() => {
+      console.warn('Scheduled push dispatch failed');
+      return {accepted:0,failed:1};
+    });
     const dateCol = slot === 'MORNING' ? 'last_morning_digest_date' : 'last_evening_digest_date';
 
     const familiesRes = await query(
-      `SELECT fam_id, ${dateCol} FROM expance.tbl_admin_email_config WHERE daily_digest_enabled = true`
+      `SELECT fam_id FROM expance.tbl_admin_email_config
+       WHERE daily_digest_enabled=true AND ${dateCol} IS DISTINCT FROM $1`,
+      [todayDate]
     );
     let totalSent = 0;
     for (const f of familiesRes.rows) {
-      // Prevent duplicate sends for the same slot on the same day
-      if (f[dateCol] === todayDate) {
-        console.log(`Cron skipping family ${f.fam_id} - ${slot} digest already sent today (${todayDate}).`);
-        continue;
-      }
-
-      // Atomically mark as sent today before dispatch to eliminate race conditions
-      await query(
-        `UPDATE expance.tbl_admin_email_config SET ${dateCol} = $1 WHERE fam_id = $2`,
-        [todayDate, f.fam_id]
+      const claim = await query(
+        `UPDATE expance.tbl_admin_email_config SET ${dateCol}=$1
+         WHERE fam_id=$2 AND daily_digest_enabled=true AND ${dateCol} IS DISTINCT FROM $1 RETURNING fam_id`,
+        [todayDate,f.fam_id]
       );
-
+      if (!claim.rowCount) continue;
       const emailResult = await sendDailyStatementEmail({ familyId: f.fam_id, slot });
       totalSent += emailResult.sentCount || 0;
       // Also trigger WhatsApp daily digest if connected
       await sendDailyStatementWhatsApp({ familyId: f.fam_id, slot }).catch(e => console.error('WhatsApp cron failed:', e));
     }
-    res.json({ success: true, slot, totalSent });
+    const reminders = await pushes;
+    res.status(reminders.failed ? 502 : 200).json({ success: !reminders.failed, slot, totalSent, reminders });
   } catch (err: any) {
     console.error('handleCronDailyDigest error:', err);
     res.status(500).json({ success: false, message: err?.message });

@@ -45,17 +45,28 @@ async function pushApi(token:string, path:string, body?:unknown) {
 
 const keyString = (key:ArrayBuffer|null) => key && btoa(String.fromCharCode(...new Uint8Array(key))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 
-export async function status(token:string) {
+export const defaults = {rent:true,salary:true,daily:true,weekly:true,amounts:false};
+export type ReminderPreferences = typeof defaults;
+
+export async function savePreferences(token:string, preferences: ReminderPreferences) {
+  const endpoint = await device();
+  if (!endpoint) throw new Error('Enable this device first.');
+  await pushApi(token,'preferences',{endpoint,preferences});
+}
+
+export async function status(token:string): Promise<ReminderPreferences | false> {
   if (!supported) return false;
   const endpoint = await device();
   if (!endpoint) return false;
   const remote = await pushApi(token,'status');
-  if (!remote.subscriptions?.some((row:{endpoint:string}) => row.endpoint === endpoint)) return false;
-  if (nativeApp) return true;
+  const subscription = remote.subscriptions?.find((row:{endpoint:string}) => row.endpoint === endpoint);
+  if (!subscription) return false;
+  const preferences = {...defaults,...subscription.preferences};
+  if (nativeApp) return preferences;
   const registration = await navigator.serviceWorker.getRegistration('/');
   const current = await registration?.pushManager.getSubscription();
   const {publicKey} = await pushApi(token,'public-key');
-  return Notification.permission === 'granted' && keyString(current?.options.applicationServerKey || null) === publicKey;
+  return Notification.permission === 'granted' && keyString(current?.options.applicationServerKey || null) === publicKey ? preferences : false;
 }
 
 export async function enable(token:string) {

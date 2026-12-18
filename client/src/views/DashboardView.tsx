@@ -105,6 +105,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     setTimeout(() => setCopiedField(null), 2500);
   };
 
+  const homeLocation = family?.homeLocation?.trim() || '';
+  const isMapLink = /^https?:\/\//i.test(homeLocation);
+  const [pin,setPin] = useState<{source:string;destination:string}>();
+  const [mapError,setMapError] = useState(false);
+  const destination = isMapLink ? (pin?.source === homeLocation ? pin.destination : '') : homeLocation;
+  useEffect(() => {
+    if (!active || !isHomeExpanded || !isMapLink || destination || !metrics) return;
+    let current = true;
+    setMapError(false);
+    api.getHomePin().then(data => {
+      if (current && data.source === homeLocation && data.destination) setPin(data);
+      else if (current) setMapError(true);
+    }).catch(() => { if (current) setMapError(true); });
+    return () => {current = false;};
+  }, [active,isHomeExpanded,isMapLink,homeLocation,destination,metrics]);
+
   const loadData = async () => {
     try {
       setLoading(true);
@@ -231,9 +247,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const cycleWindow = cycle?.cycleStart && cycle?.cycleEnd ? shortDate(cycle.cycleStart) + ' – ' + shortDate(cycle.cycleEnd) : 'This cycle';
   const categories = metrics?.categoryDistribution || [];
 
-  // Home details resolution
-  const homeName = family?.homeName || family?.name || 'Sri Raam Nilaya';
-  const homeLocation = family?.homeLocation || 'https://maps.app.goo.gl/C9awjagKytZQxiRc6?g_st=com.google.maps.preview.copy';
+  const homeName = family?.homeName || family?.name || 'Home';
   const doorNo = family?.doorNo || 160;
   const floorNo = family?.floorNo || 2;
   const electricBillNumber = family?.electricBillNumber || 696897;
@@ -241,17 +255,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const ownerMobile = family?.ownerMobile || '';
   const refKey = family?.refKey || 'CV0GE';
 
-  const locationUrl = homeLocation.startsWith('http')
+  const locationUrl = isMapLink
     ? homeLocation
     : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(homeLocation || homeName)}`;
 
-  const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
-    homeLocation.startsWith('http') ? 'Sri Raam Nilaya, Bengaluru' : homeLocation
-  )}`;
-
-  const embedMapUrl = `https://maps.google.com/maps?q=${encodeURIComponent(
-    homeLocation.startsWith('http') ? 'Sri Raam Nilaya, Bengaluru, Karnataka' : homeLocation
-  )}&t=&z=15&ie=UTF8&iwloc=&output=embed`;
+  const directionsUrl = destination
+    ? 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(destination)
+    : locationUrl;
+  const embedMapUrl = destination
+    ? 'https://maps.google.com/maps?z=17&output=embed&q=' + encodeURIComponent(destination)
+    : undefined;
 
   const openGoogleMaps = () => {
     window.open(locationUrl, '_blank', 'noopener,noreferrer');
@@ -1365,7 +1378,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           >
             {/* Live Interactive Map Iframe */}
             <div style={{ position: 'relative', width: '100%', height: 180, background: '#1E173D' }}>
-              <iframe
+              {embedMapUrl ? <iframe
                 title="Home Location Google Map"
                 width="100%"
                 height="100%"
@@ -1374,7 +1387,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 allowFullScreen
                 referrerPolicy="no-referrer-when-downgrade"
                 src={embedMapUrl}
-              />
+              /> : <div role="status" style={{display:'grid',placeItems:'center',height:'100%',padding:20,textAlign:'center',color:'white'}}>
+                {!homeLocation ? 'No household location saved.' : mapError ? 'Preview unavailable. Open the saved pin in Google Maps.' : 'Finding the saved pin…'}
+              </div>}
             </div>
 
             {/* Google Map Action Controls Strip */}
@@ -1393,7 +1408,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {/* Navigate / Directions */}
               <button
                 type="button"
-                onClick={openDirections}
+                disabled={!homeLocation || (!destination && !mapError)} onClick={openDirections}
                 style={{
                   flex: 1,
                   minWidth: 110,
@@ -1413,7 +1428,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 }}
               >
                 <Navigation size={14} />
-                <span>Directions</span>
+                <span>{destination ? 'Directions' : 'Open Maps'}</span>
               </button>
 
               {/* Share Location */}

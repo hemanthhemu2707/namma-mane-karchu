@@ -33,6 +33,8 @@ export const subscribePush = async (req: AuthenticatedRequest, res: Response) =>
     const {userId,familyId} = req.user!;
     await query(`INSERT INTO expance.tbl_push_subscriptions (us_id,fam_id,endpoint,p256dh,auth,user_agent)
       VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (endpoint) DO UPDATE SET
+      reminder_preferences=CASE WHEN tbl_push_subscriptions.us_id=EXCLUDED.us_id AND tbl_push_subscriptions.fam_id=EXCLUDED.fam_id
+        THEN tbl_push_subscriptions.reminder_preferences ELSE '{}'::jsonb END,
       us_id=EXCLUDED.us_id,fam_id=EXCLUDED.fam_id,p256dh=EXCLUDED.p256dh,auth=EXCLUDED.auth,
       user_agent=EXCLUDED.user_agent,updated_at=CURRENT_TIMESTAMP`,
       [userId,familyId,endpoint,native?'expo':keys.p256dh,native?'expo':keys.auth,req.headers['user-agent'] || null]);
@@ -52,21 +54,38 @@ function unavailable(res: Response) {
   return res.status(503).json({success:false,message:'Notifications are temporarily unavailable. Please retry.'});
 }
 
+export const setReminderPreferences = async (req: AuthenticatedRequest, res: Response) => {
+  const { endpoint, preferences } = req.body || {};
+  const keys = ['rent','salary','daily','weekly','amounts'];
+  if (typeof endpoint !== 'string' || !keys.every(key => typeof preferences?.[key] === 'boolean')) {
+    return res.status(400).json({success:false,message:'Invalid preferences.'});
+  }
+  const settings = Object.fromEntries(keys.map(key => [key,preferences[key]]));
+  try {
+    const result = await query(
+      'UPDATE expance.tbl_push_subscriptions SET reminder_preferences=$1 WHERE endpoint=$2 AND us_id=$3 AND fam_id=$4',
+      [settings,endpoint,req.user!.userId,req.user!.familyId]
+    );
+    if (!result.rowCount) return res.status(404).json({success:false,message:'Enable this device first.'});
+    return res.json({success:true});
+  } catch { return unavailable(res); }
+};
+
 export const checkSubscriptionStatus = async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const {rows} = await query('SELECT endpoint FROM expance.tbl_push_subscriptions WHERE us_id=$1 AND fam_id=$2',
+    const {rows} = await query('SELECT endpoint,reminder_preferences AS preferences FROM expance.tbl_push_subscriptions WHERE us_id=$1 AND fam_id=$2',
       [req.user!.userId,req.user!.familyId]);
     return res.set('Cache-Control','no-store').json({success:true,subscriptions:rows,hasActiveSubscription:!!rows.length,subscriptionsCount:rows.length});
   } catch { return unavailable(res); }
 };
 
-type Alert = {title:string;body:string;url:string;tag:string};
-type Device = {sub_id:number;endpoint:string;p256dh:string;auth:string};
+export type Alert = {title:string;body:string;url:string;tag:string};
+export type Device = {sub_id:number;endpoint:string;p256dh:string;auth:string};
 const activeDevices = `SELECT s.sub_id,s.endpoint,s.p256dh,s.auth FROM expance.tbl_push_subscriptions s
   JOIN expance.tbluser u ON s.us_id=u.us_id AND s.fam_id=u.us_family_id
   WHERE u.us_isactive=1 AND u.us_approve_status=1 AND s.fam_id=$1`;
 
-async function deliver(device: Device, alert: Alert): Promise<boolean> {
+export async function deliver(device: Device, alert: Alert): Promise<boolean> {
   const {endpoint,p256dh,auth} = device;
   let expired = false;
   try {
@@ -74,7 +93,7 @@ async function deliver(device: Device, alert: Alert): Promise<boolean> {
       const response = await fetch('https://exp.host/--/api/v2/push/send', {
         method:'POST', signal:AbortSignal.timeout(8000), redirect:'error',
         headers:{'Content-Type':'application/json', ...(process.env.EXPO_ACCESS_TOKEN ? {Authorization:'Bearer '+process.env.EXPO_ACCESS_TOKEN} : {})},
-        body:JSON.stringify({to:endpoint,title:alert.title,body:alert.body,sound:'default',channelId:'household',data:{url:alert.url}})
+        body:JSON.stringify({to:endpoint,title:alert.title,body:alert.body,sound:'default',channelId:'household',ttl:3600,data:{url:alert.url}})
       });
       const {data} = await response.json() as any;
       if (response.ok && data?.status === 'ok') return true;

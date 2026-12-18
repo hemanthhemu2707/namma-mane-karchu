@@ -43,7 +43,7 @@ const server = app.listen(0,'127.0.0.1',async () => {
     await context.setOffline(false);
     await page.locator('.overview').waitFor();
     const sw = context.serviceWorkers()[0];
-    const result = await sw.evaluate(async () => {
+    const clickNotice = url => sw.evaluate(async url => {
       // Synthetic notification events have no OS user activation to focus a window.
       WindowClient.prototype.focus = async function () {return this};
       let note,task;
@@ -54,11 +54,25 @@ const server = app.listen(0,'127.0.0.1',async () => {
         self.dispatchEvent(event);
         return task;
       }
-      await dispatch('push',{data:{json:()=>({title:'Mock alert',url:'/?tab=ledger'})}});
+      await dispatch('push',{data:{json:()=>({title:'Mock alert',url})}});
       await dispatch('notificationclick',{notification:{data:note.data,close(){}}});
       return note;
+    },url);
+    const dailyRequest = page.waitForRequest(request => {
+      const url = new URL(request.url());
+      return url.pathname === '/api/expenses' && url.searchParams.get('startDate') === '2026-12-10T00:00:00+05:30';
     });
+    const result = await clickNotice('/?tab=ledger&day=2026-12-10');
     assert.equal(result.title,'Mock alert');
+    await dailyRequest;
+    const weeklyRequest = page.waitForRequest(request => {
+      const url = new URL(request.url());
+      return url.pathname === '/api/expenses/metrics' && url.searchParams.get('indiaDays') === '1'
+        && url.searchParams.get('startDate') === '2026-12-07' && url.searchParams.get('endDate') === '2026-12-13';
+    });
+    await clickNotice('/?tab=analytics&week=2026-12-07');
+    await weeklyRequest;
+    await clickNotice('/?tab=ledger');
     await page.getByText('Expense Ledger',{exact:true}).waitFor();
     update=true;
     await page.evaluate(async () => (await navigator.serviceWorker.ready).update());

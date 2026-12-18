@@ -1,3 +1,4 @@
+import { getHomePin } from './services/homeMap';
 import express, { Application, Request, Response, Router } from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
@@ -67,6 +68,7 @@ import {
   subscribePush,
   unsubscribePush,
   checkSubscriptionStatus,
+  setReminderPreferences,
   sendTestPush
 } from './controllers/pushController';
 import {
@@ -185,6 +187,7 @@ if (!process.env.VERCEL) {
 }
 
 // Customizable Household Info & Utility Items (Dashboard & Admin)
+apiRouter.get('/household-map', requireAuth, getHomePin);
 apiRouter.get('/household-info', requireAuth, getHouseholdInfoItems);
 apiRouter.get('/admin/household-info', requireAuth, requireAdmin, getHouseholdInfoItems);
 apiRouter.post('/admin/household-info', requireAuth, requireAdmin, createHouseholdInfoItem);
@@ -203,6 +206,7 @@ apiRouter.post('/grocery/convert-to-expense', requireAuth, convertGroceryToExpen
 apiRouter.get('/push/public-key', getPublicKey);
 apiRouter.post('/push/subscribe', requireAuth, subscribePush);
 apiRouter.post('/push/unsubscribe', requireAuth, unsubscribePush);
+apiRouter.post('/push/preferences', requireAuth, setReminderPreferences);
 apiRouter.get('/push/status', requireAuth, checkSubscriptionStatus);
 apiRouter.post('/push/test', requireAuth, sendTestPush);
 

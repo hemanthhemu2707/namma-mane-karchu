@@ -21,10 +21,21 @@ import { AppLoader } from './components/AppLoader';
 import { InstallAppBanner } from './components/InstallAppBanner';
 import { ScrollToTopButton } from './components/ScrollToTopButton';
 
+function notificationDates(params: URLSearchParams) {
+  function valid(field: string) {
+    const date = params.get(field) || '';
+    return /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) &&
+      new Date(date).toISOString().startsWith(date) ? date : '';
+  }
+  return {day: params.get('tab') === 'ledger' ? valid('day') : '',
+    week: params.get('tab') === 'analytics' ? valid('week') : ''};
+}
+
 export const MainAppContent: React.FC = () => {
   const { user, token, isLoading } = useAuth();
   
   const params = new URLSearchParams(location.search);
+  const [noticeDates,setNoticeDates] = useState(() => notificationDates(params));
   const action = params.get('action');
   const requested = params.get('tab') || location.hash.slice(1) || action;
   const tabs = ['dashboard','ledger','analytics','settlements','profile','admin','vault','bill','pantry'];
@@ -113,8 +124,11 @@ export const MainAppContent: React.FC = () => {
   useEffect(() => {
     const open = (e: MessageEvent) => {
       if (e.data?.type !== 'OPEN') return;
-      const tab = new URL(e.data.url,location.origin).searchParams.get('tab') || 'dashboard';
-      if (!['dashboard','ledger','settlements','pantry','profile'].includes(tab)) return;
+      const target = new URL(e.data.url,location.origin);
+      if (target.origin !== location.origin) return;
+      const tab = target.searchParams.get('tab') || 'dashboard';
+      if (!['dashboard','ledger','settlements','pantry','profile','analytics'].includes(tab)) return;
+      setNoticeDates(notificationDates(target.searchParams));
       setShowRecentActivity(false);
       clearApiCache();
       setCurrentTab(tab);
@@ -172,7 +186,8 @@ export const MainAppContent: React.FC = () => {
         {visitedTabs.has('analytics') && (
           <div style={{ display: currentTab === 'analytics' ? 'block' : 'none' }}>
             <AnalyticsView
-              key={`analytics_${refreshKey}`}
+              initialWeek={noticeDates.week}
+              key={`analytics_${refreshKey}-${noticeDates.week}`}
               onOpenBillGenerator={() => setCurrentTab('bill')}
             />
           </div>
@@ -198,7 +213,7 @@ export const MainAppContent: React.FC = () => {
 
         {visitedTabs.has('ledger') && (
           <div style={{ display: currentTab === 'ledger' ? 'block' : 'none' }}>
-            <LedgerView key={`ledger_${refreshKey}`} />
+            <LedgerView initialDay={noticeDates.day} key={`ledger_${refreshKey}-${noticeDates.day}`} />
           </div>
         )}
 

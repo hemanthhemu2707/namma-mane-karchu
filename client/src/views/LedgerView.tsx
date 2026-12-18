@@ -13,7 +13,7 @@ import { ReachableSelect, ReachableOption } from '../components/ReachableSelect'
 import { createXlsxBlob } from '../utils/xlsxGenerator';
 import { AppLoader } from '../components/AppLoader';
 
-export const LedgerView: React.FC = () => {
+export const LedgerView: React.FC<{initialDay?:string}> = ({initialDay = ''}) => {
   const { user, family, members } = useAuth();
   const [expenses, setExpenses] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
@@ -23,8 +23,8 @@ export const LedgerView: React.FC = () => {
 
   // Filter States
   const [search, setSearch] = useState('');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
+  const [startDate, setStartDate] = useState(initialDay);
+  const [endDate, setEndDate] = useState(initialDay);
   const [categoryId, setCategoryId] = useState('');
   const [userId, setUserId] = useState('');
   const [forUserId, setForUserId] = useState('');
@@ -57,8 +57,8 @@ export const LedgerView: React.FC = () => {
       setLoading(true);
       const res = await api.getExpenses({
         search: search.trim() || undefined,
-        startDate: startDate || undefined,
-        endDate: endDate || undefined,
+        startDate: initialDay && startDate === initialDay ? startDate + 'T00:00:00+05:30' : startDate || undefined,
+        endDate: initialDay && endDate === initialDay ? endDate + 'T23:59:59.999+05:30' : endDate || undefined,
         categoryId: categoryId || undefined,
         userId: userId || undefined,
         forUserId: forUserId || undefined,

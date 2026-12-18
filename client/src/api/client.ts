@@ -124,8 +124,9 @@ export const api = {
   },
 
   // Expenses & Metrics (Cached for instant tab switching)
-  getMetrics: (params?: { startDate?: string; endDate?: string }) => {
+  getMetrics: (params?: { startDate?: string; endDate?: string; indiaDays?: boolean }) => {
     const query = new URLSearchParams();
+    if (params?.indiaDays) query.append('indiaDays','1');
     if (params?.startDate) query.append('startDate', params.startDate);
     if (params?.endDate) query.append('endDate', params.endDate);
     const qStr = query.toString();
@@ -359,6 +360,8 @@ export const api = {
     request<any>('/admin/whatsapp/test', { method: 'POST' }),
 
   // Household Info Items (Customizable Details / Utilities)
+  getHomePin: () => request<{destination:string;source:string}>('/household-map'),
+
   getHouseholdInfo: (activeOnly = false) =>
     request<any>(`/household-info?activeOnly=${activeOnly}`, {}, true),
 

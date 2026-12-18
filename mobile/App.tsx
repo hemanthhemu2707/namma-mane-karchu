@@ -50,7 +50,7 @@ export default function App() {
       const request = response?.notification.request;
       const url = request?.content.data?.url;
       if (!request || request.identifier === lastId.current || typeof url !== 'string' ||
-          !/^\/\?tab=(ledger|pantry|settlements|profile)$/.test(url)) return;
+          !/^\/\?tab=(ledger(&day=\d{4}-\d{2}-\d{2})?|analytics(&week=\d{4}-\d{2}-\d{2})?|pantry|settlements|profile)$/.test(url)) return;
       lastId.current = request.identifier;
       pending.current = url;
       flush();
@@ -86,7 +86,7 @@ export default function App() {
       onError={() => setFailed(true)}
       onHttpError={({nativeEvent}) => {if (trusted(nativeEvent.url)) setFailed(true)}}
       originWhitelist={['*']} onShouldStartLoadWithRequest={request => {
-        if (trusted(request.url) || request.isTopFrame === false && request.url.startsWith('https://maps.google.com/')) return true;
+        if (trusted(request.url) || request.isTopFrame === false && /^https:\/\/(maps\.google\.com|www\.google\.com)\/maps[/?]/.test(request.url)) return true;
         if (/^(https?:|upi:|tel:|mailto:|whatsapp:|sms:)/i.test(request.url)) Linking.openURL(request.url).catch(() => {});
         return false;
       }}
