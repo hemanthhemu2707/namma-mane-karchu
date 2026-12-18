@@ -50,11 +50,12 @@ import { SavingsPotModal } from '../components/SavingsPotModal';
 import { TripsEventsModal } from '../components/TripsEventsModal';
 
 interface DashboardViewProps {
+  active: boolean;
   setCurrentTab: (tab: string) => void;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
-  setCurrentTab
+  active, setCurrentTab
 }) => {
   const { user, family, members } = useAuth();
   const [metrics, setMetrics] = useState<any>(null);
@@ -108,21 +109,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     try {
       setLoading(true);
       setLoadError(null);
-      const [metRes, infoRes, groceryRes] = await Promise.all([
-        api.getMetrics(),
-        api.getHouseholdInfo(true),
-        api.getGroceryItems().catch(() => ({ success: false, items: [] }))
-      ]);
+      const metRes = await api.getMetrics();
       if (metRes.success && metRes.metrics) {
         setMetrics(metRes.metrics);
       } else {
         setLoadError(metRes.message || 'Unable to load household metrics.');
-      }
-      if (infoRes.success) {
-        setHouseholdInfoItems(infoRes.items || []);
-      }
-      if (groceryRes && groceryRes.success) {
-        setPantryItems(groceryRes.items || []);
       }
     } catch (err: any) {
       console.error('Failed to load dashboard metrics or household info:', err);
@@ -151,8 +142,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }, []);
 
   useEffect(() => {
-    loadTrends(trendYear);
-  }, [trendYear]);
+    if (active && metrics) loadTrends(trendYear);
+  }, [active, metrics, trendYear]);
+
+  useEffect(() => {
+    if (!active || !metrics) return;
+    let current = true;
+    api.getHouseholdInfo(true).then(res => {
+      if (current && res.success) setHouseholdInfoItems(res.items || []);
+    }).catch(() => console.warn('Household information unavailable'));
+    api.getGroceryItems().then(res => {
+      if (current && res.success) setPantryItems(res.items || []);
+    }).catch(() => console.warn('Pantry unavailable'));
+    return () => { current = false; };
+  }, [active, metrics]);
 
   if (loading && !metrics) {
     return <AppLoader message="Loading dashboard & spending metrics..." compact />;

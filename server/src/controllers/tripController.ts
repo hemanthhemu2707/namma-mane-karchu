@@ -1,5 +1,5 @@
 import { Response } from 'express';
-import { query } from '../config/db';
+import { query, readReportSections, reportDate } from '../config/db';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
 import { roundCurrency } from '@family-expense-tracker/shared';
 
@@ -72,14 +72,21 @@ export const getTripDetails = async (req: AuthenticatedRequest, res: Response): 
     const familyId = req.user!.familyId;
     const { id } = req.params;
 
-    const tripRes = await query(
+    const [tripRes, expRes] = await readReportSections([
       `SELECT t.id, t.fam_id as "famId", t.title, t.destination,
               t.start_date as "startDate", t.end_date as "endDate",
               t.budget, t.is_settled as "isSettled"
        FROM expance.tbl_trips_events t
        WHERE t.id = $1 AND t.fam_id = $2`,
-      [Number(id), familyId]
-    );
+      `SELECT m.expense_id as id, m.e_date as date, m.e_price as price,
+              m.exp_name as name, m.e_desc as description,
+              u.us_name as "paidByName", c.exp_name as "categoryName"
+       FROM expance.tblexpencemaster m
+       JOIN expance.tbluser u ON m.e_us_id = u.us_id
+       LEFT JOIN expance.tblexpencecategory c ON m.e_catergory_id = c.exp_id
+       WHERE m.trip_id = $1 AND m.e_fam_id = $2 AND m.is_active = 1
+       ORDER BY m.e_date DESC, m.expense_id DESC`
+    ], [Number(id), familyId]);
 
     if (tripRes.rows.length === 0) {
       res.status(404).json({ success: false, message: 'Trip not found.' });
@@ -88,21 +95,9 @@ export const getTripDetails = async (req: AuthenticatedRequest, res: Response): 
 
     const trip = tripRes.rows[0];
 
-    // Fetch trip expenses
-    const expRes = await query(
-      `SELECT m.expense_id as id, m.e_date as date, m.e_price as price,
-              m.exp_name as name, m.e_desc as description,
-              u.us_name as "paidByName", c.exp_name as "categoryName"
-       FROM expance.tblexpencemaster m
-       JOIN expance.tbluser u ON m.e_us_id = u.us_id
-       LEFT JOIN expance.tblexpencecategory c ON m.e_catergory_id = c.exp_id
-       WHERE m.trip_id = $1 AND m.e_fam_id = $2 AND m.is_active = 1
-       ORDER BY m.e_date DESC, m.expense_id DESC`,
-      [Number(id), familyId]
-    );
-
     const expenses = expRes.rows.map((e: any) => ({
       ...e,
+      date: reportDate(e.date),
       price: parseFloat(e.price)
     }));
 
@@ -112,6 +107,8 @@ export const getTripDetails = async (req: AuthenticatedRequest, res: Response): 
       success: true,
       trip: {
         ...trip,
+        startDate: reportDate(trip.startDate),
+        endDate: reportDate(trip.endDate),
         budget: parseFloat(trip.budget) || 0,
         totalSpent,
         expenses

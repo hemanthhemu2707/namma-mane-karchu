@@ -179,3 +179,47 @@ button[aria-busy=true] {cursor:progress}
  .period-picker button {padding-inline:8px!important}
 }
 @media(prefers-reduced-motion:reduce){button[aria-busy=true]::before{animation:none!important}}
+
+/* Household balances and the startup sheet */
+.balance-overview.journey {
+  border-radius:22px; font-size:12px; font-weight:750; overflow-wrap:anywhere;
+  background-size:min(38%,220px) auto,cover; container-type:inline-size;
+  border:1px solid #ffdab2; color:#703716; text-align:left;
+}
+.balance-figures {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:15px 0}
+.balance-figures span,.balance-links button {display:flex;align-items:center;gap:4px}
+.balance-figures strong {
+  display:block;color:#391d11;font-weight:800;font-size:clamp(17px,6.6cqw,32px);
+  letter-spacing:-.04em;line-height:1.45;text-shadow:0 0 8px #ffefdc;
+}
+.balance-figures div+div strong {color:#08604b}
+.balance-links {display:flex;flex-wrap:wrap;gap:6px}
+.balance-links button {
+  border-radius:20px;padding:8px 11px;min-height:38px;max-width:100%;
+  background:#fffaf3ed;color:#84320f;border:1px solid #efbc92;font-size:12px;font-weight:700;
+}
+.balance-links button:hover {background:#fff}
+#family-balances,#family-payments {scroll-margin-top:100px;overflow-wrap:anywhere}
+#family-balances div {min-width:0}
+.catchup-modal-scroll {min-height:0;overscroll-behavior:contain;overflow-wrap:anywhere}
+.catchup-modal-scroll > * {flex:none;min-width:0}
+.catchup-modal-scroll > div[style*="grid"] button {min-height:40px;padding-inline:3px!important}
+.catchup-retry,.catchup-busy {
+  display:flex;justify-content:center;align-items:center;gap:8px;min-height:86px;
+  background:var(--primary-subtle);color:var(--primary);font-size:13px;
+  font-weight:700;border-radius:16px;border:none;
+}
+@media(max-width:560px){
+  .catchup-overlay {padding:0!important;align-items:flex-end!important}
+  .catchup-overlay .catchup-panel {
+    border-radius:24px 24px 0 0!important;max-height:calc(100dvh - max(12px,env(safe-area-inset-top)))!important;
+    padding-bottom:env(safe-area-inset-bottom)!important;
+  }
+  .catchup-panel > div {padding-inline:14px!important}
+  .catchup-modal-scroll {gap:12px!important;padding-top:12px!important}
+  .balance-overview.journey {padding:14px}
+}
+@media(max-width:370px){
+  .catchup-panel > div {padding-inline:10px!important}
+  .catchup-modal-scroll > div[style*="grid"] button {font-size:11px!important}
+}

@@ -19,6 +19,7 @@ export interface AuthUser {
 
 export interface AuthenticatedRequest extends Request {
   user?: AuthUser;
+  reportConfig?: { fam_name: string; bill_cycle_start_day: number; monthlyBudget: string; us_name: string; us_is_admin: number };
 }
 
 export const requireAuth = async (
@@ -54,9 +55,12 @@ export const requireAuth = async (
   }
   // Restrict every request to the current approved membership and role.
   try {
+    const report = ['/expenses/metrics', '/settlements/report'].includes(req.route?.path);
     const userResult = await query(
       `SELECT us_id, us_email_add, us_family_id, us_is_admin, us_name
+              ${report ? ', fam_name, bill_cycle_start_day, COALESCE(monthly_budget, 20000.00) AS "monthlyBudget"' : ''}
        FROM expance.tbluser
+       ${report ? 'JOIN expance.tblfamily ON fam_id = us_family_id' : ''}
        WHERE us_id = $1 AND us_family_id = $2 AND us_isactive = 1 AND us_approve_status = 1`,
       [resolvedUserId, resolvedFamilyId]
     );
@@ -71,6 +75,7 @@ export const requireAuth = async (
         name: current.us_name
       };
 
+      if (report) req.reportConfig = current;
       req.user = authenticatedUser;
       next();
       return;

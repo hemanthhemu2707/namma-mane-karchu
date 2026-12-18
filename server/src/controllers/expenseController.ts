@@ -1,5 +1,5 @@
 import { Response } from 'express';
-import { query, getClient } from '../config/db';
+import { query, getClient, readReportSections, reportDate } from '../config/db';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
 import { calculateEqualSplits, roundCurrency } from '@family-expense-tracker/shared';
 import { sendPushToFamily } from './pushController';
@@ -68,6 +68,10 @@ export const getCategories = async (req: AuthenticatedRequest, res: Response): P
     res.status(500).json({ success: false, message: 'Failed to load categories.' });
   }
 };
+
+function restoreDates(row: any) {
+  return { ...row, date: reportDate(row.date), entryDate: reportDate(row.entryDate) };
+}
 
 export const getExpenses = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
@@ -144,10 +148,6 @@ export const getExpenses = async (req: AuthenticatedRequest, res: Response): Pro
       FROM expance.tblexpencemaster m
       WHERE ${conditions.join(' AND ')}
     `;
-    const countRes = await query(countSql, params);
-    const totalCount = parseInt(countRes.rows[0].count, 10);
-    const totalAmount = parseFloat(countRes.rows[0].total_amount);
-
     const sortClause = (sortBy === 'created' || sortBy === 'createdAt' || sortBy === 'recent')
       ? 'ORDER BY COALESCE(m.e_entry_date, m.e_date) DESC, m.expense_id DESC'
       : (sortBy === 'oldest'
@@ -156,13 +156,24 @@ export const getExpenses = async (req: AuthenticatedRequest, res: Response): Pro
 
     // Get paginated expenses
     const listSql = `
-      SELECT m.expense_id as id, m.e_date as date, m.e_price as price,
+      SELECT m.expense_id as id, m.e_date as date, m.e_price::text as price,
              m.e_us_id as "userId", u.us_name as "userName",
              COALESCE(m.created_by_user_id, m.e_us_id) as "createdByUserId",
              m.e_catergory_id as "categoryId", c.exp_name as "categoryName",
              m.e_fam_id as "familyId", m.exp_name as name, m.e_desc as description,
              m.trip_id as "tripId", t.title as "tripTitle",
-             m.e_entry_date as "entryDate"
+             m.e_entry_date as "entryDate",
+             (SELECT COALESCE(json_agg(detail), '[]'::json) FROM (
+         SELECT d.expd_id as id, d.expd_expe_id as "expenseId",
+                d.e_us_id as "userId", u.us_name as "userName",
+                d.expd_exp_price::text as amount, d.expd_to_user as "toUserId",
+                tu.us_name as "toUserName"
+         FROM expance.tblexpence_details d
+         JOIN expance.tbluser u ON d.e_us_id = u.us_id AND u.us_family_id = d.expd_fam_id
+         JOIN expance.tbluser tu ON d.expd_to_user = tu.us_id AND tu.us_family_id = d.expd_fam_id
+         WHERE d.expd_expe_id = m.expense_id AND d.expd_fam_id = m.e_fam_id
+         ORDER BY d.expd_id ASC
+             ) detail) AS splits
       FROM expance.tblexpencemaster m
       JOIN expance.tbluser u ON m.e_us_id = u.us_id
       JOIN expance.tblexpencecategory c ON m.e_catergory_id = c.exp_id
@@ -173,35 +184,10 @@ export const getExpenses = async (req: AuthenticatedRequest, res: Response): Pro
     `;
     params.push(pageLimit, offset);
 
-    const listRes = await query(listSql, params);
-    const expenses = listRes.rows;
-
-    // Fetch splits for these expenses
-    if (expenses.length > 0) {
-      const expIds = expenses.map(e => e.id);
-      const splitsRes = await query(
-        `SELECT d.expd_id as id, d.expd_expe_id as "expenseId",
-                d.e_us_id as "userId", u.us_name as "userName",
-                d.expd_exp_price as amount, d.expd_to_user as "toUserId",
-                tu.us_name as "toUserName"
-         FROM expance.tblexpence_details d
-         JOIN expance.tbluser u ON d.e_us_id = u.us_id AND u.us_family_id = d.expd_fam_id
-         JOIN expance.tbluser tu ON d.expd_to_user = tu.us_id AND tu.us_family_id = d.expd_fam_id
-         WHERE d.expd_expe_id = ANY($1) AND d.expd_fam_id = $2
-         ORDER BY d.expd_id ASC`,
-        [expIds, familyId]
-      );
-
-      const splitMap: Record<number, any[]> = {};
-      splitsRes.rows.forEach(s => {
-        if (!splitMap[s.expenseId]) splitMap[s.expenseId] = [];
-        splitMap[s.expenseId].push(s);
-      });
-
-      expenses.forEach(e => {
-        e.splits = splitMap[e.id] || [];
-      });
-    }
+    const [countRes, listRes] = await readReportSections([countSql, listSql], params);
+    const totalCount = parseInt(countRes.rows[0].count, 10);
+    const totalAmount = parseFloat(countRes.rows[0].total_amount);
+    const expenses = listRes.rows.map(restoreDates);
 
     res.json({
       success: true,
@@ -592,7 +578,7 @@ export const getDashboardMetrics = async (req: AuthenticatedRequest, res: Respon
     }
 
     // 1. Get family and user info
-    const userRes = await query(
+    const userRes = req.reportConfig ? { rows: [req.reportConfig] } : await query(
       `SELECT u.us_name, u.us_is_admin, f.fam_name, f.bill_cycle_start_day,
               COALESCE(f.monthly_budget, 20000.00) as "monthlyBudget"
        FROM expance.tbluser u
@@ -630,7 +616,6 @@ export const getDashboardMetrics = async (req: AuthenticatedRequest, res: Respon
     const prevCycleEnd = new Date(cycleStart.getTime() - 1000);
     const prevCycleStart = new Date(prevCycleEnd.getTime() - cycleDurationMs);
 
-    // 2-9. Run consolidated database queries concurrently (reduced from 17 to 8 queries for serverless speed)
     const [
       summaryRes,
       monthlyTrendsRes,
@@ -640,10 +625,9 @@ export const getDashboardMetrics = async (req: AuthenticatedRequest, res: Respon
       memberOwedRes,
       largestRes,
       dailyHeatmapRes
-    ] = await Promise.all([
+    ] = await readReportSections([
       // Consolidated scalar aggregates (personal, family, prev cycle, net balance, member count)
-      query(
-        `WITH master_agg AS (
+      `WITH master_agg AS (
            SELECT
              COALESCE(SUM(CASE WHEN e_date >= $3 AND e_date <= $4 AND e_us_id = $2 THEN e_price ELSE 0 END), 0) as "personalSpent",
              COALESCE(SUM(CASE WHEN e_date >= $3 AND e_date <= $4 THEN e_price ELSE 0 END), 0) as "familySpent",
@@ -672,11 +656,8 @@ export const getDashboardMetrics = async (req: AuthenticatedRequest, res: Respon
            WHERE us_family_id = $1 AND us_isactive = 1 AND us_approve_status = 1
          )
          SELECT m.*, d.*, s.*, u.* FROM master_agg m, details_agg d, settle_agg s, member_agg u`,
-        [familyId, userId, cycleStart, cycleEnd, prevCycleStart, prevCycleEnd]
-      ),
       // Monthly Trend (last 6 months)
-      query(
-        `SELECT TO_CHAR(e_date, 'YYYY-MM') as month,
+      `SELECT TO_CHAR(e_date, 'YYYY-MM') as month,
                 COALESCE(SUM(CASE WHEN e_us_id = $2 THEN e_price ELSE 0 END), 0) as personal,
                 COALESCE(SUM(e_price), 0) as family
          FROM expance.tblexpencemaster
@@ -684,24 +665,20 @@ export const getDashboardMetrics = async (req: AuthenticatedRequest, res: Respon
            AND e_date >= CURRENT_DATE - INTERVAL '6 months'
          GROUP BY TO_CHAR(e_date, 'YYYY-MM')
          ORDER BY month ASC`,
-        [familyId, userId]
-      ),
       // Category Distribution
-      query(
-        `SELECT c.exp_id as "categoryId", c.exp_name as "categoryName",
+      `SELECT c.exp_id as "categoryId", c.exp_name as "categoryName",
                 COALESCE(c.budget_ceiling, 0) as "budgetCeiling",
                 COALESCE(SUM(m.e_price), 0) as "totalAmount",
                 COUNT(m.expense_id) as count
          FROM expance.tblexpencemaster m
          JOIN expance.tblexpencecategory c ON m.e_catergory_id = c.exp_id
-         WHERE m.e_fam_id = $1 AND m.is_active = 1 AND m.e_date >= $2 AND m.e_date <= $3
+         WHERE m.e_fam_id = $1 AND m.is_active = 1 AND m.e_date >= $3 AND m.e_date <= $4
          GROUP BY c.exp_id, c.exp_name, c.budget_ceiling
          ORDER BY "totalAmount" DESC`,
-        [familyId, cycleStart, cycleEnd]
-      ),
       // Recent 5 Expenses (sorted by created date so newly entered expenses appear immediately)
-      query(
-        `SELECT m.expense_id as id, m.e_date as date, m.e_price as price,
+      `SELECT m.expense_id as id, m.e_date as date, m.e_price::text as price,
+                (SELECT COUNT(*)::int FROM expance.tblexpence_details d
+                 WHERE d.expd_expe_id = m.expense_id AND d.expd_fam_id = m.e_fam_id) AS "splitCount",
                 m.e_us_id as "userId", u.us_name as "userName",
                 m.e_catergory_id as "categoryId", c.exp_name as "categoryName",
                 m.exp_name as name, m.e_desc as description,
@@ -712,55 +689,41 @@ export const getDashboardMetrics = async (req: AuthenticatedRequest, res: Respon
          WHERE m.e_fam_id = $1 AND m.is_active = 1
          ORDER BY COALESCE(m.e_entry_date, m.e_date) DESC, m.expense_id DESC
          LIMIT 5`,
-        [familyId]
-      ),
       // Roommate Contributions (Current Cycle - member paid)
-      query(
-        `SELECT u.us_id as "userId", u.us_name as "userName",
+      `SELECT u.us_id as "userId", u.us_name as "userName",
                 COALESCE(SUM(m.e_price), 0) as "paidAmount"
          FROM expance.tbluser u
-         LEFT JOIN expance.tblexpencemaster m ON u.us_id = m.e_us_id AND m.e_fam_id = $1 AND m.is_active = 1 AND m.e_date >= $2 AND m.e_date <= $3
+         LEFT JOIN expance.tblexpencemaster m ON u.us_id = m.e_us_id AND m.e_fam_id = $1 AND m.is_active = 1 AND m.e_date >= $3 AND m.e_date <= $4
          WHERE u.us_family_id = $1 AND u.us_approve_status = 1
          GROUP BY u.us_id, u.us_name
          ORDER BY "paidAmount" DESC`,
-        [familyId, cycleStart, cycleEnd]
-      ),
       // Roommate Contributions (Current Cycle - member owed)
-      query(
-        `SELECT u.us_id as "userId",
+      `SELECT u.us_id as "userId",
                 COALESCE(SUM(d.expd_exp_price), 0) as "owedAmount"
          FROM expance.tbluser u
          LEFT JOIN expance.tblexpence_details d ON u.us_id = d.e_us_id AND d.expd_fam_id = $1
-         LEFT JOIN expance.tblexpencemaster m ON d.expd_expe_id = m.expense_id AND m.is_active = 1 AND m.e_date >= $2 AND m.e_date <= $3
+         LEFT JOIN expance.tblexpencemaster m ON d.expd_expe_id = m.expense_id AND m.is_active = 1 AND m.e_date >= $3 AND m.e_date <= $4
          WHERE u.us_family_id = $1 AND u.us_approve_status = 1
          GROUP BY u.us_id`,
-        [familyId, cycleStart, cycleEnd]
-      ),
       // Single Largest Expenses in Current Cycle
-      query(
-        `SELECT m.expense_id as id, m.exp_name as name, m.e_price as price, m.e_date as date,
+      `SELECT m.expense_id as id, m.exp_name as name, m.e_price as price, m.e_date as date,
                 u.us_name as "userName", c.exp_name as "categoryName"
          FROM expance.tblexpencemaster m
          JOIN expance.tbluser u ON m.e_us_id = u.us_id
          JOIN expance.tblexpencecategory c ON m.e_catergory_id = c.exp_id
-         WHERE m.e_fam_id = $1 AND m.is_active = 1 AND m.e_date >= $2 AND m.e_date <= $3
+         WHERE m.e_fam_id = $1 AND m.is_active = 1 AND m.e_date >= $3 AND m.e_date <= $4
          ORDER BY m.e_price DESC
          LIMIT 5`,
-        [familyId, cycleStart, cycleEnd]
-      ),
       // Daily Spending Heatmap + Day-of-Week (computed from same rows)
-      query(
-        `SELECT TO_CHAR(e_date, 'YYYY-MM-DD') as date_str,
+      `SELECT TO_CHAR(e_date, 'YYYY-MM-DD') as date_str,
                 EXTRACT(DOW FROM e_date)::int as dow,
                 COALESCE(SUM(e_price), 0) as total,
                 COUNT(expense_id) as count
          FROM expance.tblexpencemaster
-         WHERE e_fam_id = $1 AND is_active = 1 AND e_date >= $2 AND e_date <= $3
+         WHERE e_fam_id = $1 AND is_active = 1 AND e_date >= $3 AND e_date <= $4
          GROUP BY TO_CHAR(e_date, 'YYYY-MM-DD'), EXTRACT(DOW FROM e_date)
-         ORDER BY date_str ASC`,
-        [familyId, cycleStart, cycleEnd]
-      )
-    ]);
+         ORDER BY date_str ASC`
+    ], [familyId, userId, cycleStart, cycleEnd, prevCycleStart, prevCycleEnd]);
 
     const summaryRow = summaryRes.rows[0] || {};
     const personalSpentThisMonth = parseFloat(summaryRow.personalSpent || '0');
@@ -909,14 +872,14 @@ export const getDashboardMetrics = async (req: AuthenticatedRequest, res: Respon
           family: parseFloat(r.family)
         })),
         categoryDistribution,
-        recentExpenses: recentRes.rows,
+        recentExpenses: recentRes.rows.map(restoreDates),
         memberContributions,
         dayOfWeekTrends,
         largestExpenses: largestRes.rows.map(r => ({
           id: r.id,
           name: r.name,
           price: parseFloat(r.price),
-          date: r.date,
+          date: reportDate(r.date),
           userName: r.userName,
           categoryName: r.categoryName
         })),
@@ -947,14 +910,6 @@ export const getCustomBill = async (req: AuthenticatedRequest, res: Response): P
     const end = new Date(String(endDate));
     end.setHours(23, 59, 59, 999);
 
-    // 1. Family Info
-    const famRes = await query(
-      `SELECT fam_name, fam_home_name, fam_home_location, fam_door_no, fam_floor_no,
-              fam_electric_bill_number, fam_home_owner_name, fam_home_owner_mobile
-       FROM expance.tblfamily WHERE fam_id = $1`,
-      [familyId]
-    );
-
     // 2. Total Spend & Transaction Count
     let totalParams: any[] = [familyId, start, end];
     let userFilterSql = '';
@@ -963,17 +918,13 @@ export const getCustomBill = async (req: AuthenticatedRequest, res: Response): P
       totalParams.push(Number(userId));
     }
 
-    const totalRes = await query(
+    const [famRes, totalRes, catRes, memberPaidRes, memberOwedRes, expensesRes] = await readReportSections([
+      `SELECT fam_name, fam_home_name, fam_home_location, fam_door_no, fam_floor_no,
+              fam_electric_bill_number, fam_home_owner_name, fam_home_owner_mobile
+       FROM expance.tblfamily WHERE fam_id = $1`,
       `SELECT COALESCE(SUM(m.e_price), 0) as total, COUNT(m.expense_id) as count
        FROM expance.tblexpencemaster m
        WHERE m.e_fam_id = $1 AND m.is_active = 1 AND m.e_date >= $2 AND m.e_date <= $3 ${userFilterSql}`,
-      totalParams
-    );
-    const totalAmount = parseFloat(totalRes.rows[0].total);
-    const expenseCount = parseInt(totalRes.rows[0].count, 10);
-
-    // 3. Category Breakdown
-    const catRes = await query(
       `SELECT c.exp_id as "categoryId", c.exp_name as "categoryName",
               COALESCE(SUM(m.e_price), 0) as "totalAmount",
               COUNT(m.expense_id) as count
@@ -982,8 +933,36 @@ export const getCustomBill = async (req: AuthenticatedRequest, res: Response): P
        WHERE m.e_fam_id = $1 AND m.is_active = 1 AND m.e_date >= $2 AND m.e_date <= $3 ${userFilterSql}
        GROUP BY c.exp_id, c.exp_name
        ORDER BY "totalAmount" DESC`,
-      totalParams
-    );
+      `SELECT u.us_id as "userId", u.us_name as "userName", u.us_email_add as email,
+              u.us_phone_number as "phoneNumber", u.us_upi_id as "upiId",
+              COALESCE(SUM(m.e_price), 0) as "paidAmount"
+       FROM expance.tbluser u
+       LEFT JOIN expance.tblexpencemaster m ON u.us_id = m.e_us_id AND m.e_fam_id = $1 AND m.is_active = 1 AND m.e_date >= $2 AND m.e_date <= $3
+       WHERE u.us_family_id = $1 AND u.us_approve_status = 1
+       GROUP BY u.us_id, u.us_name, u.us_email_add, u.us_phone_number, u.us_upi_id
+       ORDER BY "paidAmount" DESC`,
+      `SELECT u.us_id as "userId",
+              COALESCE(SUM(d.expd_exp_price), 0) as "owedAmount"
+       FROM expance.tbluser u
+       LEFT JOIN expance.tblexpence_details d ON u.us_id = d.e_us_id AND d.expd_fam_id = $1
+       LEFT JOIN expance.tblexpencemaster m ON d.expd_expe_id = m.expense_id AND m.is_active = 1 AND m.e_date >= $2 AND m.e_date <= $3
+       WHERE u.us_family_id = $1 AND u.us_approve_status = 1
+       GROUP BY u.us_id`,
+      `SELECT m.expense_id as id, m.e_date as date, m.e_price as price,
+              m.exp_name as name, m.e_desc as description,
+              u.us_name as "userName", u.us_id as "userId",
+              c.exp_name as "categoryName", c.exp_id as "categoryId"
+       FROM expance.tblexpencemaster m
+       JOIN expance.tbluser u ON m.e_us_id = u.us_id
+       JOIN expance.tblexpencecategory c ON m.e_catergory_id = c.exp_id
+       WHERE m.e_fam_id = $1 AND m.is_active = 1 AND m.e_date >= $2 AND m.e_date <= $3 ${userFilterSql}
+       ORDER BY m.e_date DESC, m.expense_id DESC`
+    ], totalParams);
+
+    const totalAmount = parseFloat(totalRes.rows[0].total);
+    const expenseCount = parseInt(totalRes.rows[0].count, 10);
+
+    // 3. Category Breakdown
 
     const categories = catRes.rows.map(r => ({
       categoryId: r.categoryId,
@@ -994,28 +973,6 @@ export const getCustomBill = async (req: AuthenticatedRequest, res: Response): P
     }));
 
     // 4. Member Contributions & Reconciliation for this window (include all approved members, active or inactive)
-    const memberPaidRes = await query(
-      `SELECT u.us_id as "userId", u.us_name as "userName", u.us_email_add as email,
-              u.us_phone_number as "phoneNumber", u.us_upi_id as "upiId",
-              COALESCE(SUM(m.e_price), 0) as "paidAmount"
-       FROM expance.tbluser u
-       LEFT JOIN expance.tblexpencemaster m ON u.us_id = m.e_us_id AND m.e_fam_id = $1 AND m.is_active = 1 AND m.e_date >= $2 AND m.e_date <= $3
-       WHERE u.us_family_id = $1 AND u.us_approve_status = 1
-       GROUP BY u.us_id, u.us_name, u.us_email_add, u.us_phone_number, u.us_upi_id
-       ORDER BY "paidAmount" DESC`,
-      [familyId, start, end]
-    );
-
-    const memberOwedRes = await query(
-      `SELECT u.us_id as "userId",
-              COALESCE(SUM(d.expd_exp_price), 0) as "owedAmount"
-       FROM expance.tbluser u
-       LEFT JOIN expance.tblexpence_details d ON u.us_id = d.e_us_id AND d.expd_fam_id = $1
-       LEFT JOIN expance.tblexpencemaster m ON d.expd_expe_id = m.expense_id AND m.is_active = 1 AND m.e_date >= $2 AND m.e_date <= $3
-       WHERE u.us_family_id = $1 AND u.us_approve_status = 1
-       GROUP BY u.us_id`,
-      [familyId, start, end]
-    );
 
     const owedMap: Record<number, number> = {};
     memberOwedRes.rows.forEach(r => {
@@ -1077,20 +1034,6 @@ export const getCustomBill = async (req: AuthenticatedRequest, res: Response): P
       if (creditor.remainingCredit <= 0.01) cIdx++;
     }
 
-    // 6. Itemized Expenses
-    const expensesRes = await query(
-      `SELECT m.expense_id as id, m.e_date as date, m.e_price as price,
-              m.exp_name as name, m.e_desc as description,
-              u.us_name as "userName", u.us_id as "userId",
-              c.exp_name as "categoryName", c.exp_id as "categoryId"
-       FROM expance.tblexpencemaster m
-       JOIN expance.tbluser u ON m.e_us_id = u.us_id
-       JOIN expance.tblexpencecategory c ON m.e_catergory_id = c.exp_id
-       WHERE m.e_fam_id = $1 AND m.is_active = 1 AND m.e_date >= $2 AND m.e_date <= $3 ${userFilterSql}
-       ORDER BY m.e_date DESC, m.expense_id DESC`,
-      totalParams
-    );
-
     res.json({
       success: true,
       bill: {
@@ -1108,7 +1051,7 @@ export const getCustomBill = async (req: AuthenticatedRequest, res: Response): P
         categories,
         expenses: expensesRes.rows.map(r => ({
           id: r.id,
-          date: r.date,
+          date: reportDate(r.date),
           name: r.name,
           description: r.description,
           price: parseFloat(r.price),
@@ -1134,13 +1077,21 @@ export const getExpenseTrends = async (req: AuthenticatedRequest, res: Response)
     const targetYear = parseInt(req.query.year as string, 10) || currentYear;
 
     // 1. Get all available years in household records
-    const yearsRes = await query(
+
+    const [yearsRes, trendsRes] = await readReportSections([
       `SELECT DISTINCT EXTRACT(YEAR FROM e_date)::int as yr
        FROM expance.tblexpencemaster
        WHERE e_fam_id = $1 AND is_active = 1
        ORDER BY yr DESC`,
-      [familyId]
-    );
+      `SELECT EXTRACT(MONTH FROM e_date)::int as month_num,
+              COALESCE(SUM(CASE WHEN e_us_id = $2 THEN e_price ELSE 0 END), 0) as personal,
+              COALESCE(SUM(e_price), 0) as family
+       FROM expance.tblexpencemaster
+       WHERE e_fam_id = $1 AND is_active = 1
+         AND EXTRACT(YEAR FROM e_date) = $3
+       GROUP BY EXTRACT(MONTH FROM e_date)
+       ORDER BY month_num ASC`
+    ], [familyId, userId, targetYear]);
 
     const availableYears: number[] = yearsRes.rows.map(r => r.yr);
     if (!availableYears.includes(currentYear)) {
@@ -1149,17 +1100,6 @@ export const getExpenseTrends = async (req: AuthenticatedRequest, res: Response)
     availableYears.sort((a, b) => b - a);
 
     // 2. Query all 12 months for targetYear
-    const trendsRes = await query(
-      `SELECT EXTRACT(MONTH FROM e_date)::int as month_num,
-              COALESCE(SUM(CASE WHEN e_us_id = $2 THEN e_price ELSE 0 END), 0) as personal,
-              COALESCE(SUM(e_price), 0) as family
-       FROM expance.tblexpencemaster
-       WHERE e_fam_id = $1 AND is_active = 1
-         AND EXTRACT(YEAR FROM e_date) = $3
-       GROUP BY EXTRACT(MONTH FROM e_date)
-       ORDER BY month_num ASC`,
-      [familyId, userId, targetYear]
-    );
 
     const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const monthDataMap: Record<number, { personal: number; family: number }> = {};

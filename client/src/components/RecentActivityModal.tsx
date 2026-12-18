@@ -1,3 +1,5 @@
+import { BalanceSummary } from './BalanceSummary';
+import { BusyLabel } from './Progress';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   X,
@@ -54,34 +56,30 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
   // Preference: Don't show again today
   const [dontShowToday, setDontShowToday] = useState<boolean>(false);
 
-  // Fetch data whenever modal opens
-  const fetchData = async () => {
-    try {
-      setLoading(true);
-      const [expRes, settleRes] = await Promise.all([
-        api.getExpenses({ page: 1, limit: 5, sortBy: 'created' }).catch(() => ({ success: false, expenses: [] })),
-        api.getSettlementReport().catch(() => null)
-      ]);
-
-      if (expRes && expRes.success && Array.isArray(expRes.expenses)) {
-        setExpenses(expRes.expenses.slice(0, 5));
-      }
-
-      if (settleRes) {
-        setSettlementReport(settleRes.report || settleRes.data || settleRes);
-      }
-    } catch (err) {
-      console.error('Failed to load recent activity modal data:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [retry, setRetry] = useState(0);
+  const [expensesFailed, setExpensesFailed] = useState(false);
+  const [reportFailed, setReportFailed] = useState(false);
 
   useEffect(() => {
-    if (isOpen) {
-      fetchData();
-    }
-  }, [isOpen]);
+    if (!isOpen) return;
+    let current = true;
+    setLoading(true);
+    setExpensesFailed(false);
+    setReportFailed(false);
+    setSettlementReport(null);
+    api.getSettlementReport().then(res => {
+      if (!res.success || !res.report) throw new Error();
+      if (current) setSettlementReport(res.report);
+    }).catch(() => { if (current) setReportFailed(true); });
+
+    // Home and Catch-Up share one request for the five newest expenses.
+    api.getMetrics().then(res => {
+      if (!Array.isArray(res.metrics?.recentExpenses)) throw new Error();
+      if (current) setExpenses(res.metrics.recentExpenses.slice(0, 5));
+    }).catch(() => { if (current) setExpensesFailed(true); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [isOpen, retry]);
 
   const pairwisePayments = useMemo<any[]>(() => {
     return settlementReport?.settlements || settlementReport?.pairwisePayments || [];
@@ -125,16 +123,7 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
     return pairwisePayments.reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
   }, [pairwisePayments]);
 
-  // Debts involving the current user
-  const userReceivables = useMemo(() => {
-    if (!user) return [];
-    return pairwisePayments.filter((p) => p.creditorId === user.id);
-  }, [pairwisePayments, user]);
 
-  const userPayables = useMemo(() => {
-    if (!user) return [];
-    return pairwisePayments.filter((p) => p.debtorId === user.id);
-  }, [pairwisePayments, user]);
 
   const handleClose = () => {
     if (dontShowToday) {
@@ -205,7 +194,7 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div
+    <div className="catchup-overlay"
       style={{
         position: 'fixed',
         inset: 0,
@@ -223,11 +212,11 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
       }}
     >
       <div
-        className="fintech-card"
+        className="fintech-card catchup-panel" role="dialog" aria-modal="true" aria-label="Household Catch-Up"
         style={{
           width: '100%',
-          maxWidth: 480,
-          maxHeight: '88vh',
+          maxWidth: 560,
+          maxHeight: '92dvh',
           borderRadius: 24,
           padding: 0,
           background: 'var(--bg-card, #130E26)',
@@ -284,26 +273,9 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
                 >
                   Household Catch-Up
                 </h3>
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 5,
-                    fontSize: 10.5,
-                    fontWeight: 700,
-                    padding: '2px 7px',
-                    borderRadius: 10,
-                    background: 'rgba(16, 185, 129, 0.15)',
-                    color: '#10B981',
-                    border: '1px solid rgba(16, 185, 129, 0.3)'
-                  }}
-                >
-                  <span className="live-pulse-badge-dot" />
-                  LIVE
-                </span>
               </div>
               <span style={{ fontSize: 11.5, color: 'var(--text-secondary, #64748B)' }}>
-                {family?.name || 'Sri Raam Nilaya'} · Recent activity & settlements
+                {family?.name || 'Household'} · Recent activity
               </span>
             </div>
           </div>
@@ -343,6 +315,12 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
             gap: 16
           }}
         >
+          {settlementReport ? (
+            <BalanceSummary report={settlementReport} userId={user?.id} onPayments={() => setActiveTab('SETTLEMENTS')} />
+          ) : reportFailed ? (
+            <button className="catchup-retry" onClick={() => setRetry(n => n + 1)}>Balances unavailable · Retry</button>
+          ) : <div className="catchup-busy" role="status"><BusyLabel>Calculating balances…</BusyLabel></div>}
+
           {/* Segmented Filter Pills */}
           <div
             style={{
@@ -365,13 +343,13 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
                 fontSize: 12,
                 fontWeight: 600,
                 cursor: 'pointer',
-                background: activeTab === 'ALL' ? '#7C3AED' : 'transparent',
+                background: activeTab === 'ALL' ? '#c54110' : 'transparent',
                 color: activeTab === 'ALL' ? '#FFFFFF' : 'var(--text-secondary, #64748B)',
                 boxShadow: activeTab === 'ALL' ? '0 2px 8px rgba(213, 72, 16, 0.35)' : 'none',
                 transition: 'all 0.15s ease'
               }}
             >
-              All at Glance
+              Overview
             </button>
             <button
               type="button"
@@ -383,13 +361,13 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
                 fontSize: 12,
                 fontWeight: 600,
                 cursor: 'pointer',
-                background: activeTab === 'TRANSACTIONS' ? '#7C3AED' : 'transparent',
+                background: activeTab === 'TRANSACTIONS' ? '#c54110' : 'transparent',
                 color: activeTab === 'TRANSACTIONS' ? '#FFFFFF' : 'var(--text-secondary, #64748B)',
                 boxShadow: activeTab === 'TRANSACTIONS' ? '0 2px 8px rgba(213, 72, 16, 0.35)' : 'none',
                 transition: 'all 0.15s ease'
               }}
             >
-              Recent 5 ({expenses.length})
+              Expenses
             </button>
             <button
               type="button"
@@ -401,13 +379,13 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
                 fontSize: 12,
                 fontWeight: 600,
                 cursor: 'pointer',
-                background: activeTab === 'SETTLEMENTS' ? '#7C3AED' : 'transparent',
+                background: activeTab === 'SETTLEMENTS' ? '#c54110' : 'transparent',
                 color: activeTab === 'SETTLEMENTS' ? '#FFFFFF' : 'var(--text-secondary, #64748B)',
                 boxShadow: activeTab === 'SETTLEMENTS' ? '0 2px 8px rgba(213, 72, 16, 0.35)' : 'none',
                 transition: 'all 0.15s ease'
               }}
             >
-              Settlements ({groupedSettlements.length})
+              Payments
             </button>
           </div>
 
@@ -488,7 +466,7 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
           )}
 
           {/* SECTION 1: ANIMATED ADMIN REMINDER HERO (If user is Admin & pending debts exist) */}
-          {user?.isAdmin && groupedSettlements.length > 0 && (
+          {activeTab !== 'TRANSACTIONS' && user?.isAdmin && groupedSettlements.length > 0 && (
             <div
               className="admin-reminder-glow-card"
               style={{
@@ -685,9 +663,9 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Clock size={16} color="var(--primary, #7C3AED)" />
+                  <Clock size={16} color="var(--primary, #c54110)" />
                   <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary, #0F172A)' }}>
-                    Recent 5 Transactions
+                    Latest expenses
                   </span>
                 </div>
                 {onNavigateToTab && (
@@ -700,7 +678,7 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
                     style={{
                       background: 'none',
                       border: 'none',
-                      color: 'var(--primary, #7C3AED)',
+                      color: 'var(--primary, #c54110)',
                       fontSize: 11.5,
                       fontWeight: 600,
                       cursor: 'pointer',
@@ -709,7 +687,7 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
                       gap: 4
                     }}
                   >
-                    <span>View All Ledger</span>
+                    <span>View ledger</span>
                     <ChevronRight size={13} />
                   </button>
                 )}
@@ -717,9 +695,11 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
 
               {loading ? (
                 <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--text-secondary, #64748B)' }}>
-                  <RefreshCw size={20} className="animate-spin" style={{ margin: '0 auto 8px', color: 'var(--primary, #7C3AED)' }} />
+                  <RefreshCw size={20} className="animate-spin" style={{ margin: '0 auto 8px', color: 'var(--primary, #c54110)' }} />
                   <span style={{ fontSize: 12 }}>Fetching latest transactions...</span>
                 </div>
+              ) : expensesFailed ? (
+                <button className="catchup-retry" onClick={() => setRetry(n => n + 1)}>Expenses unavailable · Retry</button>
               ) : expenses.length === 0 ? (
                 <div
                   style={{
@@ -732,7 +712,7 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
                     fontSize: 12
                   }}
                 >
-                  No expenses recorded yet in this cycle.
+                  No expenses recorded yet.
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -789,18 +769,18 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
                               <span
                                 style={{
                                   fontWeight: 600,
-                                  color: isCurrentUser ? 'var(--primary, #7C3AED)' : 'inherit'
+                                  color: isCurrentUser ? 'var(--primary, #c54110)' : 'inherit'
                                 }}
                               >
                                 {isCurrentUser ? 'Paid by You' : `Paid by ${exp.userName || 'Roommate'}`}
                               </span>
                               <span>•</span>
                               <span>{formatRelativeDate(exp.date)}</span>
-                              {exp.splits && (
+                              {exp.splitCount != null && (
                                 <>
                                   <span>•</span>
                                   <span style={{ color: 'var(--text-secondary, #64748B)' }}>
-                                    {exp.splits.length} splits
+                                    {exp.splitCount} splits
                                   </span>
                                 </>
                               )}
@@ -839,13 +819,13 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
           )}
 
           {/* SECTION 3: GROUPED SETTLEMENTS (WITH FLOW ANIMATION) */}
-          {(activeTab === 'ALL' || activeTab === 'SETTLEMENTS') && (
+          {settlementReport && (activeTab === 'ALL' || activeTab === 'SETTLEMENTS') && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Users size={16} color="var(--primary, #7C3AED)" />
+                  <Users size={16} color="var(--primary, #c54110)" />
                   <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary, #0F172A)' }}>
-                    Grouped Pairwise Settlements
+                    Who pays whom
                   </span>
                 </div>
                 {onNavigateToTab && (
@@ -858,7 +838,7 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
                     style={{
                       background: 'none',
                       border: 'none',
-                      color: 'var(--primary, #7C3AED)',
+                      color: 'var(--primary, #c54110)',
                       fontSize: 11.5,
                       fontWeight: 600,
                       cursor: 'pointer',
@@ -867,7 +847,7 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
                       gap: 4
                     }}
                   >
-                    <span>Settlements View</span>
+                    <span>Details</span>
                     <ChevronRight size={13} />
                   </button>
                 )}
@@ -985,7 +965,7 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
                                   <span style={{ fontSize: 12, color: 'var(--text-secondary, #475569)' }}>
                                     {grp.debtorName}
                                   </span>
-                                  <span className="flow-arrow-animated" style={{ color: 'var(--primary, #7C3AED)', fontSize: 12 }}>
+                                  <span className="flow-arrow-animated" style={{ color: 'var(--primary, #c54110)', fontSize: 12 }}>
                                     ➔
                                   </span>
                                   <strong
@@ -1150,7 +1130,7 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
                 cursor: 'pointer'
               }}
             />
-            <span>Don't auto-popup again today (can open anytime from top bar)</span>
+            <span>Hide on startup for today</span>
           </label>
 
           <button

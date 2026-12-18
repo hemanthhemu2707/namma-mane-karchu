@@ -1,5 +1,5 @@
 import { beginProgress } from './components/Progress';
-import { clearApiCache } from './api/client';
+import { api, clearApiCache } from './api/client';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from './context/AuthContext';
 import { AuthView } from './views/AuthView';
@@ -30,7 +30,7 @@ export const MainAppContent: React.FC = () => {
   const tabs = ['dashboard','ledger','analytics','settlements','profile','admin','vault','bill','pantry'];
   const initial = requested || localStorage.getItem('nmk_active_tab') || 'dashboard';
   const [currentTab, setCurrentTabState] = useState(tabs.includes(initial) ? initial : 'dashboard');
-  const [visitedTabs, setVisitedTabs] = useState(() => new Set([currentTab,'dashboard']));
+  const [visitedTabs, setVisitedTabs] = useState(() => new Set([currentTab]));
   const [offline,setOffline] = useState(!navigator.onLine);
   const [activeUser,setActiveUser] = useState<number>();
   const [activeAdminForm, setActiveAdminForm] = useState<AdminFormTab>('HOUSEHOLD');
@@ -49,6 +49,14 @@ export const MainAppContent: React.FC = () => {
     if (sessionSeen === 'true') return false;
     return true;
   });
+
+  // On a returning session, overlap independent, authenticated reads with /auth/me.
+  // Each endpoint still checks the current membership. Nothing renders until sign-in.
+  useEffect(() => {
+    if (!token || !isLoading || offline) return;
+    if (showRecentActivity || currentTab === 'settlements') void api.getSettlementReport().catch(() => {});
+    if (showRecentActivity || currentTab === 'dashboard') void api.getMetrics().catch(() => {});
+  }, [token, isLoading, offline, currentTab, showRecentActivity]);
 
   useEffect(() => {
     const handleOpenActivity = () => {
@@ -154,6 +162,7 @@ export const MainAppContent: React.FC = () => {
         {visitedTabs.has('dashboard') && (
           <div style={{ display: currentTab === 'dashboard' ? 'block' : 'none' }}>
             <DashboardView
+              active={currentTab === 'dashboard' && !showRecentActivity}
               key={`dash_${refreshKey}`}
               setCurrentTab={setCurrentTab}
             />

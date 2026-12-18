@@ -20,7 +20,12 @@ export function clearStoredToken(): void {
 const apiCache = new Map<string, { timestamp: number; data: any }>();
 const CACHE_TTL_MS = 25000; // 25 seconds
 
+const pendingReads = new Map<string, Promise<unknown>>();
+
 export function clearApiCache(prefix?: string): void {
+  for (const key of pendingReads.keys()) {
+    if (!prefix || key.startsWith(prefix)) pendingReads.delete(key);
+  }
   if (!prefix) {
     apiCache.clear();
   } else {
@@ -45,6 +50,26 @@ async function request<T>(endpoint: string, options: RequestInit = {}, useCache 
     }
   }
 
+  if (!isGet || options.signal) return performRequest<T>(endpoint, options, token);
+
+  const pending = pendingReads.get(cacheKey);
+  if (pending) return pending as Promise<T>;
+
+  const result = performRequest<T>(endpoint, options, token);
+  pendingReads.set(cacheKey, result);
+  try {
+    const data = await result;
+    // A write or logout may have invalidated this read while it was in flight.
+    if (useCache && pendingReads.get(cacheKey) === result) {
+      apiCache.set(cacheKey, { timestamp: Date.now(), data });
+    }
+    return data;
+  } finally {
+    if (pendingReads.get(cacheKey) === result) pendingReads.delete(cacheKey);
+  }
+}
+
+async function performRequest<T>(endpoint: string, options: RequestInit, token: string | null): Promise<T> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string> || {})
@@ -66,10 +91,6 @@ async function request<T>(endpoint: string, options: RequestInit = {}, useCache 
 
     if (!response.ok) {
       throw Object.assign(new Error(data.message || `Request failed with status ${response.status}`), { status:response.status });
-    }
-
-    if (useCache) {
-      apiCache.set(cacheKey, { timestamp: Date.now(), data });
     }
 
     return data as T;

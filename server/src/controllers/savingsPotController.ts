@@ -1,5 +1,5 @@
 import { Response } from 'express';
-import { query } from '../config/db';
+import { query, readReportSections, reportDate } from '../config/db';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
 
 export const getSavingsPots = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
@@ -11,7 +11,7 @@ export const getSavingsPots = async (req: AuthenticatedRequest, res: Response): 
              p.description, p.is_achieved as "isAchieved", p.created_at as "createdAt",
              u.us_name as "createdByName",
              COALESCE(SUM(c.amount), 0) as "collectedAmount",
-             COUNT(c.id) as "contributionsCount"
+             COUNT(c.id)::text as "contributionsCount"
       FROM expance.tbl_savings_pots p
       LEFT JOIN expance.tbluser u ON p.created_by = u.us_id
       LEFT JOIN expance.tbl_savings_contributions c ON p.id = c.pot_id
@@ -19,8 +19,6 @@ export const getSavingsPots = async (req: AuthenticatedRequest, res: Response): 
       GROUP BY p.id, u.us_name
       ORDER BY p.is_achieved ASC, p.created_at DESC
     `;
-
-    const result = await query(sql, [familyId]);
 
     // Fetch contributions list for all pots
     const contSql = `
@@ -34,7 +32,7 @@ export const getSavingsPots = async (req: AuthenticatedRequest, res: Response): 
       ORDER BY c.created_at DESC
       LIMIT 100
     `;
-    const contResult = await query(contSql, [familyId]);
+    const [result, contResult] = await readReportSections([sql, contSql], [familyId]);
 
     const contributionsByPot: Record<number, any[]> = {};
     contResult.rows.forEach((r: any) => {
@@ -43,7 +41,7 @@ export const getSavingsPots = async (req: AuthenticatedRequest, res: Response): 
         id: r.id,
         amount: parseFloat(r.amount),
         notes: r.notes,
-        createdAt: r.createdAt,
+        createdAt: reportDate(r.createdAt),
         userName: r.userName || 'Roommate'
       });
     });
@@ -56,6 +54,7 @@ export const getSavingsPots = async (req: AuthenticatedRequest, res: Response): 
 
       return {
         ...row,
+        createdAt: reportDate(row.createdAt),
         targetAmount: target,
         collectedAmount: collected,
         remainingAmount: Math.max(0, target - collected),

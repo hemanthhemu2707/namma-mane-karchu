@@ -53,3 +53,20 @@ export default {
   query,
   getClient
 };
+
+// Keep related report sections on one connection and one PostgreSQL snapshot.
+// Statements are internal SELECT literals. All request values use bind parameters.
+export async function readReportSections(statements: string[], params: unknown[]) {
+  const sections = statements.map((sql, index) =>
+    "(SELECT COALESCE(json_agg(r), '[]'::json) FROM (" + sql + ") r) AS section" + index
+  );
+  const result = await query('SELECT ' + sections.join(',\n'), params);
+  return statements.map((_, index) => ({ rows: result.rows[0]['section' + index] as any[] }));
+}
+
+// JSON subqueries return PostgreSQL timestamps as strings. Match pg's local
+// date conversion before Express serializes them as UTC ISO timestamps.
+export function reportDate(value: string | null) {
+  if (!value) return value;
+  return new Date(value.length === 10 ? value + 'T00:00:00' : value);
+}

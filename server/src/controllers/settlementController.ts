@@ -1,5 +1,5 @@
 import { Response } from 'express';
-import { getClient, query } from '../config/db';
+import { getClient, query, readReportSections, reportDate } from '../config/db';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
 import { minimizeDebts, roundCurrency } from '@family-expense-tracker/shared';
 import { resolveUserPhoto } from './authController';
@@ -35,23 +35,9 @@ export const getMonthlySettlementReport = async (req: AuthenticatedRequest, res:
       return;
     }
 
-    // 1. Fetch family config & available cycles in parallel
-    const [famRes, cyclesRes] = await Promise.all([
-      query(
-        'SELECT fam_name, bill_cycle_start_day FROM expance.tblfamily WHERE fam_id = $1',
-        [familyId]
-      ),
-      query(
-        `SELECT DISTINCT TO_CHAR(e_date, 'YYYY-MM') as cycle,
-                COUNT(*) as "expenseCount",
-                COALESCE(SUM(e_price), 0) as "cycleTotal"
-         FROM expance.tblexpencemaster
-         WHERE e_fam_id = $1 AND is_active = 1
-         GROUP BY cycle
-         ORDER BY cycle DESC`,
-        [familyId]
-      )
-    ]);
+    const famRes = req.reportConfig ? { rows: [req.reportConfig] } : await query(
+      'SELECT fam_name, bill_cycle_start_day FROM expance.tblfamily WHERE fam_id = $1', [familyId]
+    );
 
     if (famRes.rows.length === 0) {
       res.status(404).json({ success: false, message: 'Family not found.' });
@@ -61,38 +47,11 @@ export const getMonthlySettlementReport = async (req: AuthenticatedRequest, res:
     const { fam_name, bill_cycle_start_day = 1 } = famRes.rows[0];
     const startDay = Number(bill_cycle_start_day) || 1;
 
-    const availableCycles = cyclesRes.rows.map(r => {
-      const [y, m] = r.cycle.split('-').map(Number);
-      const dateObj = new Date(y, m - 1, 1);
-      const label = dateObj.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-      return {
-        cycle: r.cycle,
-        year: y,
-        month: m,
-        label,
-        expenseCount: Number(r.expenseCount),
-        cycleTotal: parseFloat(r.cycleTotal)
-      };
-    });
-
-    // Ensure the current active cycle is in availableCycles even if it has no expenses yet
     const now = new Date();
     const currentYear = now.getFullYear();
     const currentMonth = (now.getDate() >= startDay) ? now.getMonth() + 1 : (now.getMonth() === 0 ? 12 : now.getMonth());
     const currentYearAdjusted = (now.getDate() < startDay && now.getMonth() === 0) ? currentYear - 1 : currentYear;
     const currentCycleStr = `${currentYearAdjusted}-${String(currentMonth).padStart(2, '0')}`;
-    if (!availableCycles.some(c => c.cycle === currentCycleStr)) {
-      const curDateObj = new Date(currentYearAdjusted, currentMonth - 1, 1);
-      availableCycles.unshift({
-        cycle: currentCycleStr,
-        year: currentYearAdjusted,
-        month: currentMonth,
-        label: curDateObj.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
-        expenseCount: 0,
-        cycleTotal: 0
-      });
-    }
-
     let fromDate: Date;
     let toDate: Date;
     let billMonthStr: string;
@@ -121,42 +80,63 @@ export const getMonthlySettlementReport = async (req: AuthenticatedRequest, res:
       billMonthLabel = new Date(targetYear, targetMonth, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
     }
 
-    // 2-5. Fetch members, paid totals, owed totals, and confirmed settlements in parallel
-    const [membersRes, paidRes, owedRes, settleRes] = await Promise.all([
-      query(
-        `SELECT us_id as id, us_name as name, us_email_add as email,
+    const [cyclesRes, membersRes, paidRes, owedRes, settleRes] = await readReportSections([
+      `SELECT TO_CHAR(e_date, 'YYYY-MM') as cycle,
+                COUNT(*) as "expenseCount",
+                COALESCE(SUM(e_price), 0) as "cycleTotal"
+         FROM expance.tblexpencemaster
+         WHERE e_fam_id = $1 AND is_active = 1
+         GROUP BY cycle
+         ORDER BY cycle DESC`,
+      `SELECT us_id as id, us_name as name, us_email_add as email,
                 us_phone_number as "phoneNumber", us_upi_id as "upiId",
                 us_whatsapp_no as "whatsAppNo", us_isactive as "isActive",
                 us_photo_url as "photoUrl",
-                CASE WHEN us_photo IS NOT NULL AND length(us_photo) > 0 THEN true ELSE false END as "hasPhoto"
+                COALESCE(octet_length(us_photo) > 0, false) as "hasPhoto"
          FROM expance.tbluser
          WHERE us_family_id = $1 AND us_approve_status = 1
          ORDER BY us_isactive DESC, us_name ASC`,
-        [familyId]
-      ),
-      query(
-        `SELECT e_us_id as "userId", COALESCE(SUM(e_price), 0) as "amountPaid", COUNT(*) as "count"
+      `SELECT e_us_id as "userId", COALESCE(SUM(e_price), 0) as "amountPaid", COUNT(*) as "count"
          FROM expance.tblexpencemaster
          WHERE e_fam_id = $1 AND is_active = 1 AND e_date >= $2 AND e_date <= $3
          GROUP BY e_us_id`,
-        [familyId, fromDate, toDate]
-      ),
-      query(
-        `SELECT d.e_us_id as "userId", COALESCE(SUM(d.expd_exp_price), 0) as "amountOwed"
+      `SELECT d.e_us_id as "userId", COALESCE(SUM(d.expd_exp_price), 0) as "amountOwed"
          FROM expance.tblexpence_details d
          JOIN expance.tblexpencemaster m ON d.expd_expe_id = m.expense_id
          WHERE m.e_fam_id = $1 AND m.is_active = 1 AND m.e_date >= $2 AND m.e_date <= $3
          GROUP BY d.e_us_id`,
-        [familyId, fromDate, toDate]
-      ),
-      query(
-        `SELECT from_user_id, to_user_id, COALESCE(SUM(amount), 0) as "settledAmount"
+      `SELECT from_user_id, to_user_id, COALESCE(SUM(amount), 0) as "settledAmount"
          FROM expance.tbl_settlement_history
          WHERE fam_id = $1 AND status = 'CONFIRMED' AND settled_at >= $2 AND settled_at <= $3
-         GROUP BY from_user_id, to_user_id`,
-        [familyId, fromDate, toDate]
-      )
-    ]);
+         GROUP BY from_user_id, to_user_id`
+    ], [familyId, fromDate, toDate]);
+
+    const availableCycles = cyclesRes.rows.map(r => {
+      const [y, m] = r.cycle.split('-').map(Number);
+      const dateObj = new Date(y, m - 1, 1);
+      const label = dateObj.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      return {
+        cycle: r.cycle,
+        year: y,
+        month: m,
+        label,
+        expenseCount: Number(r.expenseCount),
+        cycleTotal: parseFloat(r.cycleTotal)
+      };
+    });
+
+    // Ensure the current active cycle is in availableCycles even if it has no expenses yet
+    if (!availableCycles.some(c => c.cycle === currentCycleStr)) {
+      const curDateObj = new Date(currentYearAdjusted, currentMonth - 1, 1);
+      availableCycles.unshift({
+        cycle: currentCycleStr,
+        year: currentYearAdjusted,
+        month: currentMonth,
+        label: curDateObj.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+        expenseCount: 0,
+        cycleTotal: 0
+      });
+    }
 
     const members = membersRes.rows.map(m => ({
       ...m,
@@ -179,21 +159,21 @@ export const getMonthlySettlementReport = async (req: AuthenticatedRequest, res:
       owedMap[r.userId] = parseFloat(r.amountOwed);
     });
 
-    const netBalances: Record<number, number> = {};
+    const sent: Record<number, number> = {};
+    const received: Record<number, number> = {};
+    for (const row of settleRes.rows) {
+      const amount = parseFloat(row.settledAmount);
+      sent[row.from_user_id] = (sent[row.from_user_id] || 0) + amount;
+      received[row.to_user_id] = (received[row.to_user_id] || 0) + amount;
+    }
     const userRows = members.map(m => {
       const paid = roundCurrency(paidMap[m.id] || 0);
       const owed = roundCurrency(owedMap[m.id] || 0);
 
-      // Add payments made in settlements (reduces what debtor owes)
-      let settlementsPaid = 0;
-      let settlementsReceived = 0;
-      settleRes.rows.forEach(s => {
-        if (s.from_user_id === m.id) settlementsPaid += parseFloat(s.settledAmount);
-        if (s.to_user_id === m.id) settlementsReceived += parseFloat(s.settledAmount);
-      });
+      const settlementsPaid = sent[m.id] || 0;
+      const settlementsReceived = received[m.id] || 0;
 
       const net = roundCurrency((paid + settlementsPaid) - (owed + settlementsReceived));
-      netBalances[m.id] = net;
 
       return {
         userId: m.id,
@@ -568,11 +548,11 @@ export const getSettlementHistory = async (req: AuthenticatedRequest, res: Respo
              s.from_user_id as "fromUserId", fu.us_name as "fromUserName", fu.us_phone_number as "fromUserPhone",
              fu.us_upi_id as "fromUserUpi", fu.us_whatsapp_no as "fromUserWhatsApp",
              fu.us_photo_url as "fromPhotoUrl",
-             CASE WHEN fu.us_photo IS NOT NULL AND length(fu.us_photo) > 0 THEN true ELSE false END as "fromHasPhoto",
+             COALESCE(octet_length(fu.us_photo) > 0, false) as "fromHasPhoto",
              s.to_user_id as "toUserId", tu.us_name as "toUserName", tu.us_upi_id as "toUserUpi",
              tu.us_phone_number as "toUserPhone", tu.us_whatsapp_no as "toUserWhatsApp",
              tu.us_photo_url as "toPhotoUrl",
-             CASE WHEN tu.us_photo IS NOT NULL AND length(tu.us_photo) > 0 THEN true ELSE false END as "toHasPhoto",
+             COALESCE(octet_length(tu.us_photo) > 0, false) as "toHasPhoto",
              s.amount, s.payment_mode as "paymentMode", s.transaction_ref as "transactionRef",
              s.notes, s.status, s.receipt_data as "receiptData", s.receipt_mime_type as "receiptMimeType",
              s.confirmed_by as "confirmedBy", cu.us_name as "confirmedByName",
@@ -587,14 +567,6 @@ export const getSettlementHistory = async (req: AuthenticatedRequest, res: Respo
       OFFSET ${Math.max(0, Number(offset) || 0)}
     `;
 
-    const result = await query(querySql, params);
-    const history = result.rows.map(h => ({
-      ...h,
-      fromUserPhoto: resolveUserPhoto(h.fromPhotoUrl, h.fromHasPhoto, h.fromUserId) || null,
-      toUserPhoto: resolveUserPhoto(h.toPhotoUrl, h.toHasPhoto, h.toUserId) || null,
-      amount: parseFloat(h.amount)
-    }));
-
     // 2. Compute aggregate totals for this filter
     const statsSql = `
       SELECT 
@@ -608,7 +580,15 @@ export const getSettlementHistory = async (req: AuthenticatedRequest, res: Respo
       JOIN expance.tbluser tu ON s.to_user_id = tu.us_id AND tu.us_family_id = s.fam_id
       WHERE ${whereClause}
     `;
-    const statsRes = await query(statsSql, params);
+    const [result, statsRes] = await readReportSections([querySql, statsSql], params);
+    const history = result.rows.map(h => ({
+      ...h,
+      confirmedAt: reportDate(h.confirmedAt),
+      settledAt: reportDate(h.settledAt),
+      fromUserPhoto: resolveUserPhoto(h.fromPhotoUrl, h.fromHasPhoto, h.fromUserId) || null,
+      toUserPhoto: resolveUserPhoto(h.toPhotoUrl, h.toHasPhoto, h.toUserId) || null,
+      amount: parseFloat(h.amount)
+    }));
     const stats = statsRes.rows[0] ? {
       totalCount: parseInt(statsRes.rows[0].totalCount, 10),
       totalAmount: parseFloat(statsRes.rows[0].totalAmount),

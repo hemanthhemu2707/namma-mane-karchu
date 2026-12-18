@@ -1,3 +1,4 @@
+import { BalanceSummary } from '../components/BalanceSummary';
 import { BusyLabel } from '../components/Progress';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
@@ -63,6 +64,9 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
     pendingAmount: 0,
     rejectedAmount: 0
   });
+  const historyRequest = React.useRef(0);
+  const [historyError, setHistoryError] = useState(false);
+  const [historyReset, setHistoryReset] = useState(0);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyPreset, setHistoryPreset] = useState<string>('ALL'); // ALL, THIS_MONTH, LAST_MONTH, LAST_30_DAYS, LAST_90_DAYS, THIS_YEAR, CUSTOM
   const [historyCustomStart, setHistoryCustomStart] = useState<string>('');
@@ -177,6 +181,8 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
 
   // 2. Load Settlement History with Date-wise & Old Details Filtering
   const fetchHistory = async () => {
+    const requestId = ++historyRequest.current;
+    setHistoryError(false);
     try {
       setHistoryLoading(true);
       let startDate = '';
@@ -218,16 +224,14 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
       if (endDate) params.endDate = endDate;
 
       const histRes = await api.getSettlementHistory(params);
-      if (histRes.success) {
-        setHistory(histRes.history || []);
-        if (histRes.stats) {
-          setHistoryStats(histRes.stats);
-        }
-      }
-    } catch (err) {
-      console.error('Failed to load settlement history:', err);
+      if (requestId !== historyRequest.current) return;
+      if (!histRes.success) throw new Error('History unavailable');
+      setHistory(histRes.history || []);
+      if (histRes.stats) setHistoryStats(histRes.stats);
+    } catch {
+      if (requestId === historyRequest.current) setHistoryError(true);
     } finally {
-      setHistoryLoading(false);
+      if (requestId === historyRequest.current) setHistoryLoading(false);
     }
   };
 
@@ -260,7 +264,7 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
     if (activeTab === 'HISTORY') {
       fetchHistory();
     }
-  }, [historyPreset, historyStatus, historyMemberId, activeTab]);
+  }, [historyPreset, historyStatus, historyMemberId, activeTab, historyReset]);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, target: 'proof' | 'record') => {
     const file = e.target.files?.[0];
@@ -316,7 +320,7 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
       setUtrRef('');
       setNotes('');
       fetchReport(fromDate, toDate);
-      fetchHistory();
+      if (activeTab === 'HISTORY') fetchHistory();
       setActiveTab('HISTORY');
     } catch (err: any) {
       console.error('Failed to submit settlement proof:', err);
@@ -351,7 +355,7 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
       setRecordNotes('');
       setRecordReceiptImage('');
       fetchReport(fromDate, toDate);
-      fetchHistory();
+      if (activeTab === 'HISTORY') fetchHistory();
       setActiveTab('HISTORY');
     } catch (err: any) {
       console.error('Failed to record settlement:', err);
@@ -460,7 +464,15 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
   };
 
   if (loading && !report) {
-    return <AppLoader message="Calculating roommate balances & debts..." compact />;
+    return <AppLoader message="Calculating household balances…" compact />;
+  }
+
+  if (!report && activeTab === 'SUMMARY') {
+    return <div role="alert" className="fintech-card">
+      <p>{rangeError}</p>
+      <button className="btn-primary" onClick={() => fetchReport()}>Retry balances</button>
+      <button className="btn-secondary" onClick={() => setActiveTab('HISTORY')}>Settlement History</button>
+    </div>;
   }
 
   const settlements = report?.settlements || [];
@@ -494,7 +506,6 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
           <button
             onClick={() => {
               setActiveTab('HISTORY');
-              fetchHistory();
             }}
             style={{
               flex: 1,
@@ -556,6 +567,10 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
 
       {activeTab === 'SUMMARY' ? (
         <>
+          {report && <BalanceSummary report={report} userId={user?.id}
+            onPayments={() => document.getElementById('family-payments')?.scrollIntoView()}
+            onMembers={() => document.getElementById('family-balances')?.scrollIntoView()}
+          />}
           {/* Missing UPI Alert Banner for Current User */}
           {user && !isValidUpi(user.upiId) && (
             <div
@@ -789,7 +804,7 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
             {(fromDate || report?.fromDate) && (toDate || report?.toDate) && (
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, color: 'var(--text-secondary)', padding: '2px 2px 0', flexWrap: 'wrap', gap: 4 }}>
                 <span>
-                  Window: <strong>{formatDateLabel(fromDate || report?.fromDate)}</strong> – <strong>{formatDateLabel(toDate || report?.toDate)}</strong>
+                  Window: <strong>{formatDateLabel(report?.fromDate || fromDate)}</strong> – <strong>{formatDateLabel(report?.toDate || toDate)}</strong>
                 </span>
                 <span style={{ fontWeight: 600, color: 'var(--primary)' }}>
                   {report?.settlements?.length || 0} Settlements Required
@@ -798,51 +813,11 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
             )}
           </div>
 
-          {/* Bill Cycle Total Expenditure Banner */}
-          <div
-            className="fintech-card"
-            style={{
-              background: 'var(--action-fill)',
-              color: '#FFFFFF',
-              border: 'none',
-              position: 'relative',
-              overflow: 'hidden'
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-              <div>
-                <span style={{ fontSize: 11, opacity: 0.9, fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>
-                  {family?.name || 'Household'} • {report?.billMonthLabel || report?.billMonth}
-                </span>
-                <div style={{ fontSize: 28, fontWeight: 800, marginTop: 4, letterSpacing: '-0.5px' }}>
-                  {formatCurrencyINR(report?.totalFamilyExpense || 0)}
-                </div>
-                <span style={{ fontSize: 12, opacity: 0.85 }}>
-                  Total Household Expenses in Period
-                </span>
-              </div>
-              <div
-                style={{
-                  background: 'rgba(255, 255, 255, 0.15)',
-                  padding: '6px 12px',
-                  borderRadius: 20,
-                  fontSize: 11,
-                  fontWeight: 700,
-                  backdropFilter: 'blur(4px)',
-                  whiteSpace: 'nowrap',
-                  flexShrink: 0
-                }}
-              >
-                {report?.isCustomRange ? 'Custom Window' : 'Monthly Cycle'}
-              </div>
-            </div>
-          </div>
-
           {/* Member Balances Table */}
-          <div className="fintech-card">
+          <div id="family-balances" className="fintech-card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <h3 style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-                Roommate Balances ({userRows.length})
+                Member balances ({userRows.length})
               </h3>
               <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
                 Paid vs Share
@@ -928,7 +903,7 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
           </div>
 
           {/* Minimal Settlement Payment Instructions (PhonePe Style) */}
-          <div className="fintech-card">
+          <div id="family-payments" className="fintech-card">
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
               <div
                 style={{
@@ -946,7 +921,7 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
               </div>
               <div>
                 <h3 style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-                  Pairwise Settlements
+                  Who pays whom
                 </h3>
                 <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
                   Minimum direct payments to clear all debts for this period
@@ -1447,7 +1422,7 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
                       setHistoryCustomStart('');
                       setHistoryCustomEnd('');
                       setShowHistoryFilters(false);
-                      setTimeout(() => fetchHistory(), 10);
+                      setHistoryReset(n => n + 1);
                     }}
                     style={{
                       height: 34,
@@ -1504,6 +1479,8 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
             <div style={{ padding: 30, textAlign: 'center', color: 'var(--text-secondary)' }}>
               <AppLoader message="Loading historical settlements..." compact />
             </div>
+          ) : historyError ? (
+            <button className="catchup-retry" onClick={fetchHistory}>History unavailable · Retry</button>
           ) : history.length === 0 ? (
             <div
               className="fintech-card"
@@ -1530,7 +1507,7 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
                   setHistoryStatus('ALL');
                   setHistoryMemberId('ALL');
                   setHistorySearch('');
-                  fetchHistory();
+                  setHistoryReset(n => n + 1);
                 }}
                 className="btn-secondary"
                 style={{ marginTop: 8, fontSize: 12, minHeight: 34, padding: '0 14px' }}

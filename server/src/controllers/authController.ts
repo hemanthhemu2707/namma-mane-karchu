@@ -302,14 +302,25 @@ export const getMe = async (req: AuthenticatedRequest, res: Response): Promise<v
       `SELECT u.us_id, u.us_name, u.us_login_name, u.us_email_add, u.us_phone_number,
               u.us_is_admin, u.us_approve_status, u.us_family_id, u.us_isactive,
               u.us_upi_id, u.us_whatsapp_no, u.us_photo_url as "photoUrl",
-              CASE WHEN u.us_photo IS NOT NULL AND length(u.us_photo) > 0 THEN true ELSE false END as "hasPhoto",
+              COALESCE(octet_length(u.us_photo) > 0, false) as "hasPhoto",
               f.fam_name, f.fam_ref_key, f.fam_home_name, f.fam_home_location,
               f.fam_electric_bill_number, f.fam_home_owner_name, f.fam_home_owner_mobile,
-              f.fam_door_no, f.fam_floor_no, f.bill_cycle_start_day
+              f.fam_door_no, f.fam_floor_no, f.bill_cycle_start_day,
+              (SELECT COALESCE(json_agg(member), '[]'::json) FROM (
+               SELECT us_id as id, us_name as name, us_email_add as email,
+                       us_phone_number as "phoneNumber", us_is_admin as "isAdmin",
+                       us_approve_status as "approveStatus", us_isactive as "isActive",
+                       us_upi_id as "upiId", us_whatsapp_no as "whatsAppNo",
+                       us_photo_url as "photoUrl",
+                       COALESCE(octet_length(us_photo) > 0, false) as "hasPhoto"
+                FROM expance.tbluser
+                WHERE us_family_id = u.us_family_id AND us_approve_status = 1
+                ORDER BY us_isactive DESC, us_name ASC
+              ) member) AS roster
        FROM expance.tbluser u
        LEFT JOIN expance.tblfamily f ON u.us_family_id = f.fam_id
-       WHERE u.us_id = $1`,
-      [userId]
+       WHERE u.us_id = $1 AND u.us_family_id = $2`,
+      [userId, req.user!.familyId]
     );
 
     if (userRes.rows.length === 0) {
@@ -322,19 +333,7 @@ export const getMe = async (req: AuthenticatedRequest, res: Response): Promise<v
     // Get family members (both active and inactive, as long as approved)
     let members: any[] = [];
     if (u.us_family_id) {
-      const mRes = await query(
-        `SELECT us_id as id, us_name as name, us_email_add as email,
-                us_phone_number as "phoneNumber", us_is_admin as "isAdmin",
-                us_approve_status as "approveStatus", us_isactive as "isActive",
-                us_upi_id as "upiId", us_whatsapp_no as "whatsAppNo",
-                us_photo_url as "photoUrl",
-                CASE WHEN us_photo IS NOT NULL AND length(us_photo) > 0 THEN true ELSE false END as "hasPhoto"
-         FROM expance.tbluser
-         WHERE us_family_id = $1 AND us_approve_status = 1
-         ORDER BY us_isactive DESC, us_name ASC`,
-        [u.us_family_id]
-      );
-      members = mRes.rows.map(m => ({
+      members = (u.roster as any[]).map(m => ({
         id: m.id,
         name: m.name,
         email: m.email,
