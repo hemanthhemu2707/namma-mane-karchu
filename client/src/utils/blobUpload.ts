@@ -1,3 +1,4 @@
+import { beginProgress } from '../components/Progress';
 import { upload } from '@vercel/blob/client';
 import { getStoredToken } from '../api/client';
 
@@ -95,6 +96,7 @@ export async function uploadFileToBlob(
   const safeName = sanitizeFilename(rawName, 'file');
   const pathname = `${folder}/fam-${familyId || 0}/${safeName}`;
 
+  const done = beginProgress();
   try {
     const blob = await upload(pathname, fileOrBlob, {
       access: 'public',
@@ -146,6 +148,8 @@ export async function uploadFileToBlob(
       };
     }
     throw clientUploadErr;
+  } finally {
+    done();
   }
 }
 

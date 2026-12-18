@@ -1,3 +1,4 @@
+import { BusyLabel } from '../components/Progress';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../api/client';
@@ -317,8 +318,7 @@ export const BillGeneratorView: React.FC<BillGeneratorViewProps> = ({ onBackToDa
           disabled={isGeneratingBill}
           style={{ width: '100%', minHeight: 46, marginTop: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
         >
-          <Sparkles size={16} />
-          <span>{isGeneratingBill ? 'Calculating Statement...' : '⚡ Generate Statement'}</span>
+          {isGeneratingBill ? <BusyLabel>Calculating statement…</BusyLabel> : <><Sparkles size={16}/> Generate Statement</>}
         </button>
       </form>
 

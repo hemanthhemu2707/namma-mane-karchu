@@ -1,3 +1,4 @@
+import { beginProgress } from './components/Progress';
 import { clearApiCache } from './api/client';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from './context/AuthContext';
@@ -49,10 +50,6 @@ export const MainAppContent: React.FC = () => {
     return true;
   });
 
-  // Smooth page loader transition for explicit operations
-  const [isPageTransitioning, setIsPageTransitioning] = useState<boolean>(false);
-  const [pageTransitionMsg, setPageTransitionMsg] = useState<string>('Getting things ready...');
-
   useEffect(() => {
     const handleOpenActivity = () => {
       setShowRecentActivity(true);
@@ -61,17 +58,10 @@ export const MainAppContent: React.FC = () => {
     return () => window.removeEventListener('nmk-open-recent-activity', handleOpenActivity);
   }, []);
 
-  useEffect(() => {
-    const handleTrigger = (e: any) => {
-      setPageTransitionMsg(e.detail?.message || 'Getting things ready...');
-      setIsPageTransitioning(true);
-      if (e.detail?.duration) {
-        setTimeout(() => setIsPageTransitioning(false), e.detail.duration);
-      }
-    };
-    window.addEventListener('nmk-trigger-loader', handleTrigger);
-    return () => window.removeEventListener('nmk-trigger-loader', handleTrigger);
-  }, []);
+  React.useLayoutEffect(() => {
+    const done = beginProgress();
+    done();
+  }, [currentTab,activeAdminForm]);
 
   const setCurrentTab = (tab: string) => {
     if (!tabs.includes(tab)) return;
@@ -156,11 +146,6 @@ export const MainAppContent: React.FC = () => {
       <InstallAppBanner />
 
       {offline && <aside role="status" className="release">Offline · Reconnect before saving changes.</aside>}
-      {/* Smooth Page-to-Page Branded Loader Transition */}
-      {isPageTransitioning && (
-        <AppLoader fullscreen message={pageTransitionMsg} showFooter={false} />
-      )}
-
       {/* Sleek Compact Fintech Header */}
       <Header currentTab={currentTab} setCurrentTab={setCurrentTab} />
 

@@ -1,3 +1,4 @@
+import { BusyLabel } from '../components/Progress';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../api/client';
@@ -122,24 +123,28 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenBillGenerato
     return null;
   };
 
-  const loadMetrics = async (mode = timeframe) => {
+  const [error, setError] = useState('');
+  const [appliedRange,setAppliedRange] = useState('');
+  const loadMetrics = async (mode: TimeframeMode) => {
+    setError('');
     try {
       setLoading(true);
       const params = computeTimeframeDates(mode);
       const res = await api.getMetrics(params || undefined);
-      if (res.success && res.metrics) {
-        setMetrics(res.metrics);
-      }
+      if (!res.success || !res.metrics) throw new Error('Analytics unavailable');
+      setTimeframe(mode);
+      if (mode === 'CUSTOM') setAppliedRange(customStart + ' – ' + customEnd);
+      setMetrics(res.metrics);
     } catch (err) {
-      console.error('Failed to load analytics metrics:', err);
+      setError('Could not load analytics. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadMetrics(timeframe);
-  }, [timeframe]);
+    void loadMetrics('ACTIVE_CYCLE');
+  }, []);
 
   // Load expenses for selected calendar heatmap day
   const handleSelectHeatmapDay = async (dateStr: string) => {
@@ -178,9 +183,9 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenBillGenerato
     if (timeframe === 'PREV_CYCLE') return `Previous Cycle (${comparison?.prevCycleStart || ''} – ${comparison?.prevCycleEnd || ''})`;
     if (timeframe === 'LAST_90_DAYS') return 'Past 90 Days';
     if (timeframe === 'YEAR_2026') return 'Year 2026';
-    if (timeframe === 'CUSTOM') return `${customStart || 'Custom'} – ${customEnd || ''}`;
+    if (timeframe === 'CUSTOM') return appliedRange;
     return 'Active Billing Cycle';
-  }, [timeframe, cycleStats, comparison, customStart, customEnd]);
+  }, [timeframe, cycleStats, comparison, appliedRange]);
 
   // Month name formatter: '2026-11' -> 'Nov'
   const getMonthName = (monthStr: string) => {
@@ -335,7 +340,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenBillGenerato
 
       {/* Feature 1: Interactive Timeframe Selector Pills */}
       <div
-        className="fintech-card"
+        className="fintech-card period-picker"
         style={{
           padding: '8px 10px',
           borderRadius: 16,
@@ -348,7 +353,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenBillGenerato
       >
         <button
           type="button"
-          onClick={() => { setTimeframe('ACTIVE_CYCLE'); setShowCustomRangeInput(false); }}
+          disabled={loading} onClick={() => { void loadMetrics('ACTIVE_CYCLE'); setShowCustomRangeInput(false); }}
           style={{
             padding: '6px 14px',
             borderRadius: 10,
@@ -367,7 +372,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenBillGenerato
 
         <button
           type="button"
-          onClick={() => { setTimeframe('PREV_CYCLE'); setShowCustomRangeInput(false); }}
+          disabled={loading} onClick={() => { void loadMetrics('PREV_CYCLE'); setShowCustomRangeInput(false); }}
           style={{
             padding: '6px 14px',
             borderRadius: 10,
@@ -386,7 +391,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenBillGenerato
 
         <button
           type="button"
-          onClick={() => { setTimeframe('LAST_90_DAYS'); setShowCustomRangeInput(false); }}
+          disabled={loading} onClick={() => { void loadMetrics('LAST_90_DAYS'); setShowCustomRangeInput(false); }}
           style={{
             padding: '6px 14px',
             borderRadius: 10,
@@ -405,7 +410,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenBillGenerato
 
         <button
           type="button"
-          onClick={() => { setTimeframe('YEAR_2026'); setShowCustomRangeInput(false); }}
+          disabled={loading} onClick={() => { void loadMetrics('YEAR_2026'); setShowCustomRangeInput(false); }}
           style={{
             padding: '6px 14px',
             borderRadius: 10,
@@ -442,52 +447,27 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenBillGenerato
         </button>
       </div>
 
-      {/* Optional Custom Date Range Controls */}
       {showCustomRangeInput && (
-        <div
-          className="fintech-card"
-          style={{
-            padding: '12px 16px',
-            borderRadius: 16,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            flexWrap: 'wrap'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 140 }}>
-            <span style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600 }}>From:</span>
-            <input
-              type="date"
-              value={customStart}
-              onChange={(e) => setCustomStart(e.target.value)}
-              className="input-control"
-              style={{ height: 36, fontSize: 12 }}
-            />
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 140 }}>
-            <span style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600 }}>To:</span>
-            <input
-              type="date"
-              value={customEnd}
-              onChange={(e) => setCustomEnd(e.target.value)}
-              className="input-control"
-              style={{ height: 36, fontSize: 12 }}
-            />
-          </div>
-          <button
-            type="button"
-            onClick={() => { setTimeframe('CUSTOM'); loadMetrics('CUSTOM'); }}
-            className="btn-primary"
-            style={{ height: 36, padding: '0 16px', fontSize: 12 }}
-          >
-            Apply
+        <div className="fintech-card analytics-dates">
+          <label>From<input type="date" disabled={loading} value={customStart} onChange={e => setCustomStart(e.target.value)} className="input-control" /></label>
+          <label>To<input type="date" disabled={loading} value={customEnd} onChange={e => setCustomEnd(e.target.value)} className="input-control" /></label>
+          <button type="button" className="btn-primary" disabled={loading} aria-busy={loading}
+            onClick={() => {
+              if (!customStart || !customEnd || customStart > customEnd) {
+                setError('Choose a valid start and end date.');
+                return;
+              }
+              void loadMetrics('CUSTOM');
+            }}>
+            {loading ? <BusyLabel>Applying…</BusyLabel> : 'Apply'}
           </button>
         </div>
       )}
+      {error && <p role="alert" className="range-error">{error}</p>}
+      {loading && !showCustomRangeInput && <BusyLabel>Updating analytics…</BusyLabel>}
 
       {/* Feature 2: 4-Item Velocity KPI Grid with Cycle-over-Cycle MoM Growth Badges */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+      <div className="metric-grid">
         {/* Household Spend */}
         <div className="fintech-card" style={{ padding: '16px 16px 14px 16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

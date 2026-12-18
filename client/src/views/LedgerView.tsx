@@ -51,6 +51,7 @@ export const LedgerView: React.FC = () => {
     title: ''
   });
 
+  const [resetVersion, resetSearch] = React.useReducer(n => n + 1, 0);
   const fetchExpenses = async () => {
     try {
       setLoading(true);
@@ -78,8 +79,8 @@ export const LedgerView: React.FC = () => {
 
   useEffect(() => {
     api.getCategories().then((res) => setCategories(res.categories || [])).catch(console.error);
-    fetchExpenses();
   }, []);
+  useEffect(() => { void fetchExpenses(); }, [resetVersion]);
 
   // Options for reachable filter pickers
   const payerFilterOptions: ReachableOption[] = useMemo(() => [
@@ -158,7 +159,7 @@ export const LedgerView: React.FC = () => {
     setUserId('');
     setForUserId('');
     setShowFilterSheet(false);
-    setTimeout(fetchExpenses, 50);
+    resetSearch();
   };
 
   // Quick Date Presets
@@ -315,7 +316,7 @@ export const LedgerView: React.FC = () => {
   return (
     <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* Header & Export */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div className="ledger-title">
         <div>
           <h2 style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.3px', margin: 0 }}>
             Expense Ledger
@@ -336,7 +337,7 @@ export const LedgerView: React.FC = () => {
       </div>
 
       {/* Search Bar & Filter Button */}
-      <div style={{ display: 'flex', gap: 8 }}>
+      <div className="ledger-tools">
         <div style={{ position: 'relative', flex: 1 }}>
           <Search size={16} style={{ position: 'absolute', left: 14, top: 16, color: 'var(--text-tertiary)' }} />
           <input
@@ -344,7 +345,7 @@ export const LedgerView: React.FC = () => {
             className="input-control"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && fetchExpenses()}
+            onKeyDown={(e) => e.key === 'Enter' && !loading && fetchExpenses()}
             placeholder="Search items, rent, groceries..."
             style={{ paddingLeft: 38, paddingRight: search ? 36 : 14 }}
           />
@@ -352,7 +353,7 @@ export const LedgerView: React.FC = () => {
             <button
               onClick={() => {
                 setSearch('');
-                setTimeout(fetchExpenses, 50);
+                resetSearch();
               }}
               style={{
                 position: 'absolute',
@@ -398,7 +399,7 @@ export const LedgerView: React.FC = () => {
         </button>
 
         <button
-          onClick={() => setShowFilterSheet(true)}
+          disabled={loading} onClick={() => setShowFilterSheet(true)}
           style={{
             minHeight: 48,
             background: activeFilterCount > 0 ? 'var(--primary)' : 'var(--bg-card)',

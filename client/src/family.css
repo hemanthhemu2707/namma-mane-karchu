@@ -121,3 +121,61 @@ input[type=date] {min-width:0;max-width:100%}
 @media(max-width:375px){.settlement-tabs {flex-wrap:wrap}.settlement-tabs>div {flex-basis:100%!important}}
 
 input[aria-label="Expense amount"] {font-size:28px!important}
+
+.request-progress {
+  position:fixed; inset:env(safe-area-inset-top) 0 auto; z-index:100000;
+  height:4px; overflow:hidden; background:var(--primary-subtle); pointer-events:none;
+}
+.request-progress::before {
+  content:"";display:block;width:44%;height:100%;border-radius:8px;
+  background:linear-gradient(95deg,#ffbb71,var(--sun),#ff954e);
+  animation:travel 1s ease-in-out infinite alternate;
+}
+@keyframes travel { from {transform:translateX(-15%)} to {transform:translateX(145%)} }
+.busy-label { display:inline-flex;align-items:center;justify-content:center;gap:8px }
+.busy-label i {width:17px;height:17px;flex:none;border-radius:50%;border:2px solid currentColor;border-right-color:transparent}
+.busy-label i,.spin,.spin-animation,.animate-spin {animation:family-spin .75s linear infinite}
+@keyframes family-spin {to {transform:rotate(360deg)}}
+.loader-progress-track {background:var(--primary-subtle)!important}
+.range-error {color:var(--error-text);font-size:13px;flex-basis:100%;font-weight:600}
+.analytics-dates {display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:12px;align-items:end}
+.analytics-dates label {display:grid;gap:5px;font-size:12px;font-weight:650;min-width:0}
+.analytics-dates button {min-width:108px}
+.analytics-dates .range-error {grid-column:1/-1}
+.ledger-title {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ledger-tools {display:flex;gap:8px}
+@media(max-width:580px) {
+  .analytics-dates {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .analytics-dates button {grid-column:1/-1}
+  .analytics-dates input {padding-inline:6px}
+  .ledger-tools {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ledger-tools>div {grid-column:1/-1}
+  .ledger-tools button {justify-content:center}
+}
+@media(max-width:390px) {.analytics-dates {grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce) {
+ .request-progress::before {width:100%;animation:none}
+ .busy-label i {animation:none}
+}
+
+.install-actions {display:flex;gap:8px}
+.metric-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.metric-grid>.fintech-card {container-type:inline-size;overflow-wrap:anywhere}
+.metric-grid>.fintech-card>div:first-child {flex-wrap:wrap;gap:4px}
+.metric-grid>.fintech-card>div:nth-child(2) {font-size:clamp(15px,15cqw,22px)!important}
+.period-picker {flex-wrap:wrap}
+.period-picker button {min-height:40px;flex:auto}
+button[aria-busy=true]:not(:has(.busy-label))::before {
+ content:"";display:inline-block;vertical-align:middle;width:14px;height:14px;
+ border:2px solid currentColor;border-right-color:transparent;border-radius:50%;
+ margin-inline-end:5px;animation:family-spin .75s linear infinite;
+}
+button[aria-busy=true] {cursor:progress}
+@media(max-width:440px){
+ .install-actions,.upi-notice {flex-direction:column}
+ .metric-grid {gap:8px}
+ .metric-grid>.fintech-card {padding:13px 10px!important}
+ .upi-notice button {width:100%}
+ .period-picker button {padding-inline:8px!important}
+}
+@media(prefers-reduced-motion:reduce){button[aria-busy=true]::before{animation:none!important}}

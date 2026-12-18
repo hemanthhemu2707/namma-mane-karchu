@@ -1,3 +1,4 @@
+import { BusyLabel } from '../components/Progress';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../api/client';
@@ -146,8 +147,10 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
   };
 
   // 1. Load Settlement Summary (Balances & Minimal Debts)
+  const [rangeError,setRangeError] = useState('');
   const fetchReport = async (customStart?: string, customEnd?: string) => {
     try {
+      setRangeError('');
       setLoading(true);
       let params: { startDate?: string; endDate?: string } = {};
 
@@ -157,7 +160,8 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
       }
 
       const repRes = await api.getSettlementReport(params);
-      if (repRes.success && repRes.report) {
+      if (!repRes.success || !repRes.report) throw new Error('Report unavailable');
+      if (repRes.report) {
         setReport(repRes.report);
         if (!customStart && repRes.report.fromDate && repRes.report.toDate) {
           setFromDate(repRes.report.fromDate.split('T')[0]);
@@ -165,7 +169,7 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
         }
       }
     } catch (err) {
-      console.error('Failed to load settlement report:', err);
+      setRangeError('Could not refresh settlements. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -233,8 +237,10 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
   }, []);
 
   const handleApplyDateRange = () => {
-    if (fromDate && toDate) {
+    if (fromDate && toDate && fromDate <= toDate) {
       fetchReport(fromDate, toDate);
+    } else {
+      setRangeError('Choose a valid start and end date.');
     }
   };
 
@@ -553,7 +559,7 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
           {/* Missing UPI Alert Banner for Current User */}
           {user && !isValidUpi(user.upiId) && (
             <div
-              className="fintech-card"
+              className="fintech-card upi-notice"
               style={{
                 background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.12) 0%, rgba(245, 158, 11, 0.12) 100%)',
                 border: '1.5px solid rgba(239, 68, 68, 0.35)',
@@ -655,7 +661,7 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
                 </label>
                 <input
                   type="date"
-                  className="input-control"
+                  className="input-control" disabled={loading}
                   style={{ height: 38, fontSize: 13, padding: '0 8px', fontWeight: 600, width: '100%', boxSizing: 'border-box' }}
                   value={fromDate}
                   onChange={(e) => {
@@ -671,7 +677,7 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
                 </label>
                 <input
                   type="date"
-                  className="input-control"
+                  className="input-control" disabled={loading}
                   style={{ height: 38, fontSize: 13, padding: '0 8px', fontWeight: 600, width: '100%', boxSizing: 'border-box' }}
                   value={toDate}
                   onChange={(e) => {
@@ -684,6 +690,7 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
 
             <button
               type="button"
+              disabled={loading} aria-busy={loading}
               onClick={handleApplyDateRange}
               className="btn-primary"
               style={{
@@ -697,16 +704,16 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
                 gap: 6
               }}
             >
-              <Check size={15} strokeWidth={2.5} />
-              <span>Apply Custom Date Range</span>
+              {loading ? <BusyLabel>Updating balances…</BusyLabel> : <><Check size={15}/><span>Apply Custom Date Range</span></>}
             </button>
 
+            {rangeError && <p role="alert" className="range-error">{rangeError}</p>}
             {/* Quick Presets Row */}
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
               <span style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, marginRight: 2 }}>Presets:</span>
               <button
                 type="button"
-                onClick={() => {
+                disabled={loading} onClick={() => {
                   const c = getCycleDates(0);
                   setFromDate(c.start);
                   setToDate(c.end);
@@ -729,7 +736,7 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
 
               <button
                 type="button"
-                onClick={() => {
+                disabled={loading} onClick={() => {
                   const c = getCycleDates(-1);
                   setFromDate(c.start);
                   setToDate(c.end);
@@ -752,7 +759,7 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
 
               <button
                 type="button"
-                onClick={() => {
+                disabled={loading} onClick={() => {
                   const now = new Date();
                   const y = now.getFullYear();
                   const m = now.getMonth();
@@ -1871,7 +1878,7 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
             disabled={isSubmitting}
             style={{ width: '100%', marginTop: 8 }}
           >
-            {isSubmitting ? 'Submitting...' : 'Submit Proof for Confirmation'}
+            {isSubmitting ? <BusyLabel>Submitting…</BusyLabel> : 'Submit Proof for Confirmation'}
           </button>
         </form>
       </BottomSheet>
@@ -1986,7 +1993,7 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
             disabled={isSubmitting}
             style={{ width: '100%', marginTop: 8 }}
           >
-            {isSubmitting ? 'Recording...' : 'Record Payment'}
+            {isSubmitting ? <BusyLabel>Recording…</BusyLabel> : 'Record Payment'}
           </button>
         </form>
       </BottomSheet>

@@ -261,7 +261,7 @@ export const TripsEventsModal: React.FC<TripsEventsModalProps> = ({
             <button
               type="submit"
               className="btn-primary"
-              disabled={isSubmitting}
+              aria-busy={isSubmitting} disabled={isSubmitting}
               style={{ width: '100%', minHeight: 40, marginTop: 4, fontSize: 13 }}
             >
               {isSubmitting ? 'Creating Trip...' : 'Create Sub-Ledger'}

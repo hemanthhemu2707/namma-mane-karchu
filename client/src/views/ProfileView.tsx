@@ -555,7 +555,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onBack }) => {
         <button
           type="submit"
           className="btn-primary"
-          disabled={isSaving}
+          aria-busy={isSaving} disabled={isSaving}
           style={{ width: '100%', minHeight: 48, fontSize: 15, marginTop: 4 }}
         >
           <Save size={18} />
@@ -611,7 +611,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onBack }) => {
             </span>
           </div>
 
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div className="install-actions">
             <a
               href="/download/namma-mane-karchu.apk"
               download="namma-mane-karchu.apk"

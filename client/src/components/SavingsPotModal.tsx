@@ -225,7 +225,7 @@ export const SavingsPotModal: React.FC<SavingsPotModalProps> = ({ isOpen, onClos
             <button
               type="submit"
               className="btn-primary"
-              disabled={isSubmitting}
+              aria-busy={isSubmitting} disabled={isSubmitting}
               style={{ width: '100%', minHeight: 40, marginTop: 4, fontSize: 13 }}
             >
               {isSubmitting ? 'Creating Pot...' : 'Create Savings Pot'}

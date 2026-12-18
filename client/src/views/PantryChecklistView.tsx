@@ -845,7 +845,7 @@ export const PantryChecklistView: React.FC<PantryChecklistViewProps> = ({ onBack
           <button
             type="submit"
             className="btn-primary"
-            disabled={isSaving || !formName.trim()}
+            aria-busy={isSaving} disabled={isSaving || !formName.trim()}
             style={{ width: '100%', minHeight: 46, marginTop: 4 }}
           >
             <span>{isSaving ? 'Saving...' : editingItem ? 'Update Need' : 'Add to Pantry List'}</span>
@@ -913,7 +913,7 @@ export const PantryChecklistView: React.FC<PantryChecklistViewProps> = ({ onBack
           <button
             type="submit"
             className="btn-primary"
-            disabled={isSaving || !convertTotalAmount}
+            aria-busy={isSaving} disabled={isSaving || !convertTotalAmount}
             style={{ width: '100%', minHeight: 46, marginTop: 4 }}
           >
             <span>{isSaving ? 'Recording Expense...' : 'Record as Shared Expense'}</span>

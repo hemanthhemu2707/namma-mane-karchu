@@ -26,10 +26,15 @@
       #root {
         min-height: 100vh;
       }
+      .startup {min-height:100dvh;display:grid;place-content:center;justify-items:center;gap:15px;color:#462518;font:700 18px system-ui}
+      .startup span {display:grid;place-items:center;background:#e94d13;color:white;border-radius:21px;width:62px;height:62px;font-size:32px;animation:lift .65s ease-in-out infinite alternate}
+      @keyframes lift {to{transform:translateY(-7px);box-shadow:0 10px 25px #e94d1333}}
+      @media(prefers-reduced-motion:reduce){.startup span{animation:none}}
+      @media(prefers-color-scheme:dark){.startup{background:#181715;color:#faf9f6}}
     </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="startup" role="status"><span aria-hidden="true">₹</span>Loading Namma Mane…</div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

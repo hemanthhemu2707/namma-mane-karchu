@@ -1,3 +1,4 @@
+import { RequestProgress } from './components/Progress';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { ThemeProvider } from './context/ThemeContext';
@@ -36,6 +37,7 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
     <ErrorBoundary>
       <ThemeProvider>
+        <RequestProgress/>
         <Updates/>
         <AuthProvider>
           <MainAppContent />

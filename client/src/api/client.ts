@@ -1,3 +1,4 @@
+import { beginProgress } from '../components/Progress';
 const API_BASE = '/api';
 const tokenStore = window.ReactNativeWebView ? sessionStorage : localStorage;
 
@@ -53,23 +54,28 @@ async function request<T>(endpoint: string, options: RequestInit = {}, useCache 
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${API_BASE}${endpoint}`, {
-    ...options,
-    cache: 'no-store',
-    headers
-  });
+  const done = endpoint === '/admin/whatsapp/status' ? undefined : beginProgress();
+  try {
+    const response = await fetch(`${API_BASE}${endpoint}`, {
+      ...options,
+      cache: 'no-store',
+      headers
+    });
 
-  const data = await response.json();
+    const data = await response.json();
 
-  if (!response.ok) {
-    throw Object.assign(new Error(data.message || `Request failed with status ${response.status}`), { status:response.status });
+    if (!response.ok) {
+      throw Object.assign(new Error(data.message || `Request failed with status ${response.status}`), { status:response.status });
+    }
+
+    if (useCache) {
+      apiCache.set(cacheKey, { timestamp: Date.now(), data });
+    }
+
+    return data as T;
+  } finally {
+    done?.();
   }
-
-  if (useCache) {
-    apiCache.set(cacheKey, { timestamp: Date.now(), data });
-  }
-
-  return data as T;
 }
 
 export const api = {

@@ -287,7 +287,7 @@ export const RecurringBillsModal: React.FC<RecurringBillsModalProps> = ({
             <button
               type="submit"
               className="btn-primary"
-              disabled={isSubmitting}
+              aria-busy={isSubmitting} disabled={isSubmitting}
               style={{ width: '100%', minHeight: 40, marginTop: 4, fontSize: 13 }}
             >
               {isSubmitting ? 'Saving...' : 'Save Standing Bill'}

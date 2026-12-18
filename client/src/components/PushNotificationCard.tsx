@@ -38,8 +38,8 @@ export function PushNotificationCard() {
     <h3><BellRing size={17}/> Household notifications</h3>
     {supported ? <>
       <p>Get alerts on this device for expenses, settlements and pantry updates, even when the app is closed. Amounts and names stay in the app.</p>
-      <button type="button" className="btn-secondary" disabled={busy} onClick={() => change()}>{on ? 'Turn off notifications' : 'Enable notifications'}</button>
-      {on && <button type="button" className="btn-secondary" disabled={busy} onClick={() => change(true)}>Test this device</button>}
+      <button type="button" className="btn-secondary" aria-busy={busy} disabled={busy} onClick={() => change()}>{on ? 'Turn off notifications' : 'Enable notifications'}</button>
+      {on && <button type="button" className="btn-secondary" aria-busy={busy} disabled={busy} onClick={() => change(true)}>Test this device</button>}
     </> : <p>Use a browser with push support. On iPhone or iPad with iOS 16.4 or later, open Safari, tap Share → Add to Home Screen, then launch the saved app to enable alerts.</p>}
     {note && <p role="status">{note}</p>}
   </section>;

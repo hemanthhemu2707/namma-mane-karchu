@@ -1200,7 +1200,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
           <button
             type="submit"
             className="btn-primary"
-            disabled={isSaving}
+            aria-busy={isSaving} disabled={isSaving}
             style={{ width: '100%', minHeight: 48, marginTop: 8 }}
           >
             <Save size={16} />
@@ -1346,7 +1346,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
           <button
             type="submit"
             className="btn-primary"
-            disabled={isSaving}
+            aria-busy={isSaving} disabled={isSaving}
             style={{ width: '100%', minHeight: 48, marginTop: 4 }}
           >
             <Save size={16} />
@@ -1912,7 +1912,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
             <button
               type="submit"
               className="btn-primary"
-              disabled={isSaving || !newCatName.trim()}
+              aria-busy={isSaving} disabled={isSaving || !newCatName.trim()}
               style={{ width: '100%', minHeight: 48, marginTop: 6 }}
             >
               <Plus size={16} />
@@ -2152,7 +2152,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                   <button
                     type="submit"
                     className="btn-primary"
-                    disabled={isSaving || !editCatName.trim()}
+                    aria-busy={isSaving} disabled={isSaving || !editCatName.trim()}
                     style={{ minHeight: 44, borderRadius: 12, fontWeight: 700 }}
                   >
                     {isSaving ? 'Updating...' : 'Save Changes'}
@@ -2690,7 +2690,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                   <button
                     type="submit"
                     className="btn-primary"
-                    disabled={isSaving}
+                    aria-busy={isSaving} disabled={isSaving}
                     style={{ width: '100%', minHeight: 46 }}
                   >
                     <Save size={16} />
@@ -2708,7 +2708,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                     <button
                       type="button"
                       onClick={handleSendTestWaStatement}
-                      disabled={isSendingWaTest}
+                      aria-busy={isSendingWaTest} disabled={isSendingWaTest}
                       className="btn-secondary"
                       style={{ minHeight: 42, color: '#25D366', borderColor: '#25D366', fontWeight: 700, gap: 8 }}
                     >
@@ -2941,7 +2941,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
               <button
                 type="submit"
                 className="btn-primary"
-                disabled={isSaving}
+                aria-busy={isSaving} disabled={isSaving}
                 style={{ width: '100%', minHeight: 48, marginTop: 4 }}
               >
                 <Save size={16} />
@@ -2965,7 +2965,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                   <button
                     type="button"
                     onClick={handleSendTestEmailToAll}
-                    disabled={isSendingTestEmail}
+                    aria-busy={isSendingTestEmail} disabled={isSendingTestEmail}
                     className="btn-secondary"
                     style={{ flex: 1, minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontWeight: 700, color: 'var(--primary)', borderColor: 'var(--primary)' }}
                   >
@@ -2985,7 +2985,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                         setIsSendingTestEmail(false);
                       }
                     }}
-                    disabled={isSendingTestEmail}
+                    aria-busy={isSendingTestEmail} disabled={isSendingTestEmail}
                     className="btn-ghost"
                     style={{ minHeight: 44, fontSize: 12, fontWeight: 600 }}
                   >
@@ -3039,7 +3039,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                 <button
                   type="submit"
                   className="btn-primary"
-                  disabled={isSaving || !selectedDebtorId}
+                  aria-busy={isSaving} disabled={isSaving || !selectedDebtorId}
                   style={{ minHeight: 46, fontSize: 13, gap: 6 }}
                 >
                   <Send size={15} />
@@ -3200,7 +3200,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
           <button
             type="submit"
             className="btn-primary"
-            disabled={isSaving}
+            aria-busy={isSaving} disabled={isSaving}
             style={{ width: '100%', minHeight: 46, marginTop: 4 }}
           >
             <Save size={16} />

@@ -954,7 +954,7 @@ export const VaultView: React.FC = () => {
           <button
             type="submit"
             className="btn-primary"
-            disabled={isSubmitting || isUploadingFiles}
+            aria-busy={isSubmitting} disabled={isSubmitting || isUploadingFiles}
             style={{ width: '100%', marginTop: 6 }}
           >
             {isUploadingFiles

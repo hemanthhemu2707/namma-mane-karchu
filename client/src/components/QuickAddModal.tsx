@@ -554,7 +554,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
         <button
           type="submit"
           className="btn-primary"
-          disabled={isSubmitting}
+          aria-busy={isSubmitting} disabled={isSubmitting}
           style={{ width: '100%', marginTop: 4 }}
         >
           {isSubmitting ? 'Recording Expense...' : 'Record Expense'}
