@@ -145,7 +145,7 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
             borderRadius: 20,
             overflow: 'hidden',
             border: '1px solid var(--border-subtle)',
-            boxShadow: '0 8px 30px rgba(95, 37, 159, 0.08)'
+            boxShadow: '0 8px 30px rgba(213, 72, 16, 0.08)'
           }}
         >
           {/* Top Banner */}

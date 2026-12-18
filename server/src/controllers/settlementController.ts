@@ -416,8 +416,8 @@ export const recordSettlement = async (req: AuthenticatedRequest, res: Response)
     // Send push notification to roommates
     sendPushToFamily(familyId, currentUserId, {
       title: '🤝 Settlement Payment Submitted',
-      body: `${req.user?.name || 'A roommate'} recorded a settlement of ₹${amountValue.toFixed(2)}`,
-      url: '/#settlements',
+      body: 'Open settlements to review the latest status.',
+      url: '/?tab=settlements',
       tag: 'settlement-submitted'
     }).catch(err => console.error('Push notification trigger error:', err));
 
@@ -499,9 +499,9 @@ export const confirmSettlement = async (req: AuthenticatedRequest, res: Response
 
     // Send push notification to roommates
     sendPushToFamily(familyId, currentUserId, {
-      title: '✅ Settlement Confirmed',
-      body: `${req.user?.name || 'A roommate'} confirmed a settlement payment as ${status}`,
-      url: '/#settlements',
+      title: 'Settlement status updated',
+      body: 'Open settlements to review the latest status.',
+      url: '/?tab=settlements',
       tag: 'settlement-confirmed'
     }).catch(err => console.error('Push notification trigger error:', err));
 

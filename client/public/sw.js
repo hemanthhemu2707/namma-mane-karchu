@@ -1,172 +1,56 @@
-// Namma Mane Karchu Service Worker v2.0.0
-const CACHE_NAME = 'nmk-cache-v2';
-const STATIC_ASSETS = [
-  '/',
-  '/index.html',
-  '/manifest.json',
-  '/favicon.png',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/icon-maskable-192.png',
-  '/icons/icon-maskable-512.png'
-];
-
-self.addEventListener('install', (event) => {
-  // Activate immediately without waiting for existing tabs to close
-  self.skipWaiting();
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS).catch((err) => {
-        console.warn('SW pre-cache warning:', err);
-      });
-    })
-  );
+// Vite prepends the exact public shell URLs and their content revision at build time.
+const cacheName = 'nmk-shell-' + revision;
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(cacheName);
+    await cache.addAll(shell.map(path => new Request(path, { cache: 'reload', credentials: 'omit' })));
+  })());
 });
-
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
-      );
-    }).then(() => self.clients.claim())
-  );
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key => /^nmk-(shell-|cache-)/.test(key) && key !== cacheName).map(key => caches.delete(key)));
+    await self.clients.claim();
+  })());
 });
-
-// Allow app to request cache purge & reload
-self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'PURGE_CACHE') {
-    caches.keys().then((keys) => {
-      return Promise.all(keys.map((k) => caches.delete(k)));
-    }).then(() => {
-      if (event.ports && event.ports[0]) {
-        event.ports[0].postMessage({ success: true });
-      }
-    });
-  }
+self.addEventListener('message', event => {
+  if (event.data?.type === 'UPDATE') event.waitUntil(self.skipWaiting());
 });
-
-self.addEventListener('fetch', (event) => {
-  const { request } = event;
+self.addEventListener('fetch', event => {
+  const request = event.request;
   const url = new URL(request.url);
-
-  // Skip non-GET and chrome-extension/browser requests
-  if (request.method !== 'GET' || !url.protocol.startsWith('http')) {
-    return;
-  }
-
-  // 1. Navigation requests (Opening the app or page): ALWAYS Network-First
-  // Ensures newest deployed index.html and scripts are loaded on launch
-  if (request.mode === 'navigate' || request.destination === 'document') {
-    event.respondWith(
-      fetch(request, { cache: 'no-cache' })
-        .then((response) => {
-          if (response && response.status === 200) {
-            const responseClone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(request, responseClone);
-            });
-          }
-          return response;
-        })
-        .catch(async () => {
-          const cached = await caches.match(request);
-          if (cached) return cached;
-          return caches.match('/index.html');
-        })
-    );
-    return;
-  }
-
-  // 2. API calls & dynamic data: Network-First (with offline fallback if cached)
-  if (url.pathname.startsWith('/api') || url.pathname.startsWith('/download')) {
-    event.respondWith(
-      fetch(request).catch(async () => {
-        const cached = await caches.match(request);
-        if (cached) return cached;
-        return new Response(JSON.stringify({ offline: true, error: 'Network unavailable' }), {
-          headers: { 'Content-Type': 'application/json' },
-          status: 503
-        });
-      })
-    );
-    return;
-  }
-
-  // 3. Static assets, fonts, icons: Stale-While-Revalidate with background cache update
-  event.respondWith(
-    caches.match(request).then((cachedResponse) => {
-      const fetchPromise = fetch(request).then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
-          const responseToCache = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(request, responseToCache);
-          });
-        }
-        return networkResponse;
-      }).catch(() => cachedResponse);
-
-      return cachedResponse || fetchPromise;
-    })
-  );
+  if (request.method !== 'GET' || url.origin !== location.origin || request.headers.has('Authorization')) return;
+  const navigation = request.mode === 'navigate' && ['/', '/index.html'].includes(url.pathname);
+  if (!navigation && (!shell.includes(url.pathname) || url.search || url.pathname === '/')) return;
+  // Keep each page paired with its own hashed build until the update is accepted.
+  event.respondWith(caches.open(cacheName).then(async cache =>
+    (await cache.match(navigation ? '/' : url.pathname)) || fetch(request)));
 });
-
-// ============================================================================
-// WEB PUSH NOTIFICATIONS (ROOMMATE EXPENSE, SETTLEMENT & PANTRY REAL-TIME ALERTS)
-// ============================================================================
-self.addEventListener('push', (event) => {
-  let data = {
-    title: '🔔 Namma Mane Karchu',
-    body: 'Household activity updated by roommates.',
-    icon: '/icons/icon-192.png',
-    badge: '/icons/icon-192.png',
-    url: '/',
-    tag: 'nmk-household-update'
-  };
-
-  if (event.data) {
-    try {
-      data = Object.assign(data, event.data.json());
-    } catch (_err) {
-      data.body = event.data.text() || data.body;
-    }
-  }
-
-  const options = {
-    body: data.body,
-    icon: data.icon || '/icons/icon-192.png',
-    badge: data.badge || '/icons/icon-192.png',
-    vibrate: [100, 50, 100],
-    data: {
-      url: data.url || '/',
-      dateOfArrival: Date.now()
-    },
-    tag: data.tag || 'nmk-notification',
-    renotify: true
-  };
-
-  event.waitUntil(
-    self.registration.showNotification(data.title, options)
-  );
+function target(value) {
+  try {
+    const url = new URL(value, location.origin);
+    const tab = url.searchParams.get('tab') || url.hash.slice(1);
+    if (['ledger','settlements','pantry','profile'].includes(tab)) return '/?tab=' + tab;
+  } catch {}
+  return '/';
+}
+self.addEventListener('push', event => {
+  let data = {};
+  try { data = event.data.json() || {}; } catch {}
+  const url = target(data.url);
+  event.waitUntil(self.registration.showNotification(data.title || 'Namma Mane Karchu', {
+    body: data.body || 'Open the app to check household activity.',
+    icon: '/icons/icon-192.png', tag: data.tag || 'household', data: {url}
+  }));
 });
-
-self.addEventListener('notificationclick', (event) => {
+self.addEventListener('notificationclick', event => {
   event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.url) || '/';
-
-  event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-      for (const client of clientList) {
-        if (client.url && 'focus' in client) {
-          if (targetUrl && targetUrl !== '/') {
-            client.navigate(targetUrl).catch(() => undefined);
-          }
-          return client.focus();
-        }
-      }
-      if (clients.openWindow) {
-        return clients.openWindow(targetUrl);
-      }
-    })
-  );
+  event.waitUntil((async () => {
+    const url = target(event.notification.data?.url);
+    const windows = await self.clients.matchAll({type:'window'});
+    const page = windows.find(client => ['/', '/index.html'].includes(new URL(client.url).pathname));
+    if (!page) return self.clients.openWindow(url);
+    await page.focus();
+    page.postMessage({type:'OPEN',url});
+  })());
 });

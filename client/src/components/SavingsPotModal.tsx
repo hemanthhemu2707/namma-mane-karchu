@@ -238,7 +238,7 @@ export const SavingsPotModal: React.FC<SavingsPotModalProps> = ({ isOpen, onClos
           <form
             onSubmit={handleContribute}
             style={{
-              background: 'linear-gradient(135deg, rgba(95, 37, 159, 0.1) 0%, rgba(124, 58, 237, 0.1) 100%)',
+              background: 'linear-gradient(135deg, rgba(213, 72, 16, 0.1) 0%, rgba(213, 72, 16, 0.1) 100%)',
               border: '1.5px solid var(--primary)',
               padding: 14,
               borderRadius: 14,

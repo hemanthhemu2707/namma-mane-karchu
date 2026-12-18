@@ -2,9 +2,6 @@ import { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
 import dotenv from 'dotenv';
 dotenv.config();
 
-// Ensure TLS self-signed / cloud intermediate certificates don't throw "unable to verify the first certificate"
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
-
 const rawConnectionString = process.env.DATABASE_URL || process.env.POSTGRES_URL;
 if (!rawConnectionString?.trim()) {
   throw new Error('DATABASE_URL (or POSTGRES_URL) must be configured before starting the API.');

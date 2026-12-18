@@ -31,7 +31,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
 
   return (
     <div className="sheet-overlay" onClick={onClose}>
-      <div className="sheet-modal" onClick={(e) => e.stopPropagation()}>
+      <div className="sheet-modal" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-drag-handle" />
 
         {(title || subtitle) && (
@@ -49,7 +49,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
               )}
             </div>
             <button
-              onClick={onClose}
+              aria-label="Close" type="button" onClick={onClose}
               style={{
                 background: '#F3F4F6',
                 border: 'none',

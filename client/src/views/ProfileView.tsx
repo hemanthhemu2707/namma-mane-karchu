@@ -244,7 +244,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onBack }) => {
                   borderRadius: '50%',
                   objectFit: 'cover',
                   border: '3px solid var(--primary)',
-                  boxShadow: '0 4px 16px rgba(124, 58, 237, 0.25)'
+                  boxShadow: '0 4px 16px rgba(213, 72, 16, 0.25)'
                 }}
               />
             ) : (
@@ -253,14 +253,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onBack }) => {
                   width: 96,
                   height: 96,
                   borderRadius: '50%',
-                  background: 'linear-gradient(135deg, #7C3AED 0%, #4C1D95 100%)',
+                  background: 'var(--action-fill)',
                   color: '#FFFFFF',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   fontSize: 36,
                   fontWeight: 800,
-                  boxShadow: '0 4px 16px rgba(124, 58, 237, 0.25)'
+                  boxShadow: '0 4px 16px rgba(213, 72, 16, 0.25)'
                 }}
               >
                 {user?.name ? user.name.charAt(0).toUpperCase() : 'H'}
@@ -324,6 +324,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onBack }) => {
               </button>
             )}
           </div>
+        </div>
+
+        {/* Section 5B: Web Push Notifications */}
+        <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 16 }}>
+          <PushNotificationCard />
         </div>
 
         {/* Section 2: Personal Information */}
@@ -489,11 +494,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onBack }) => {
           <AppearanceSettingsView />
         </div>
 
-        {/* Section 5B: Web Push Notifications */}
-        <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 16 }}>
-          <PushNotificationCard />
-        </div>
-
         {/* Section 6: Household Group Details */}
         <div
           style={{
@@ -581,7 +581,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onBack }) => {
                   width: 38,
                   height: 38,
                   borderRadius: 10,
-                  backgroundColor: '#5F259F',
+                  backgroundColor: 'var(--primary)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',

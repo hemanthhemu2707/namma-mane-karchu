@@ -1,6 +1,3 @@
-// Suppress Node.js root CA chain verification for cloud databases / self-signed TLS certs
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
-
 // Explicit references for Vercel NFT bundler
 try {
   require.resolve('@whiskeysockets/baileys');

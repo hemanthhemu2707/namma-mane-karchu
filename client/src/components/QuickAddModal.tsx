@@ -300,6 +300,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
               value={amount}
               onChange={(e) => handleAmountChange(e.target.value)}
               onKeyDown={handleAmountKeyDown}
+              aria-label="Expense amount"
               placeholder="0.00"
               autoFocus
               style={{

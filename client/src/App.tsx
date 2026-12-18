@@ -1,3 +1,4 @@
+import { clearApiCache } from './api/client';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from './context/AuthContext';
 import { AuthView } from './views/AuthView';
@@ -22,36 +23,24 @@ import { ScrollToTopButton } from './components/ScrollToTopButton';
 export const MainAppContent: React.FC = () => {
   const { user, token, isLoading } = useAuth();
   
-  // Persist current tab across mobile navigation and page switches (supports direct deep links from email)
-  const [currentTab, setCurrentTabState] = useState<string>(() => {
-    try {
-      const urlParams = new URLSearchParams(window.location.search);
-      const queryTab = urlParams.get('tab');
-      if (queryTab) return queryTab;
-    } catch (e) {}
-    return localStorage.getItem('nmk_active_tab') || 'dashboard';
-  });
-
-  // Track visited tabs to lazy-mount views only when accessed (eliminates 20+ concurrent startup queries)
-  const [visitedTabs, setVisitedTabs] = useState<Set<string>>(() => {
-    const initialTab = (() => {
-      try {
-        const urlParams = new URLSearchParams(window.location.search);
-        const queryTab = urlParams.get('tab');
-        if (queryTab) return queryTab;
-      } catch (e) {}
-      return localStorage.getItem('nmk_active_tab') || 'dashboard';
-    })();
-    return new Set([initialTab, 'dashboard']);
-  });
-
+  const params = new URLSearchParams(location.search);
+  const action = params.get('action');
+  const requested = params.get('tab') || location.hash.slice(1) || action;
+  const tabs = ['dashboard','ledger','analytics','settlements','profile','admin','vault','bill','pantry'];
+  const initial = requested || localStorage.getItem('nmk_active_tab') || 'dashboard';
+  const [currentTab, setCurrentTabState] = useState(tabs.includes(initial) ? initial : 'dashboard');
+  const [visitedTabs, setVisitedTabs] = useState(() => new Set([currentTab,'dashboard']));
+  const [offline,setOffline] = useState(!navigator.onLine);
+  const [activeUser,setActiveUser] = useState<number>();
   const [activeAdminForm, setActiveAdminForm] = useState<AdminFormTab>('HOUSEHOLD');
   const [pendingMembersCount, setPendingMembersCount] = useState<number>(0);
-  const [showAddExpense, setShowAddExpense] = useState<boolean>(false);
+  const [showAddExpense, setShowAddExpense] = useState(action === 'add');
+  const [proofCreditor, setProofCreditor] = useState<number>();
   const [refreshKey, setRefreshKey] = useState<number>(0);
 
   // Recent Activity & Catch-up Popup Modal (Opens automatically on application launch)
   const [showRecentActivity, setShowRecentActivity] = useState<boolean>(() => {
+    if (requested) return false;
     const today = new Date().toISOString().split('T')[0];
     const hiddenDate = localStorage.getItem('nmk_hide_activity_popup_date');
     if (hiddenDate === today) return false;
@@ -85,6 +74,9 @@ export const MainAppContent: React.FC = () => {
   }, []);
 
   const setCurrentTab = (tab: string) => {
+    if (!tabs.includes(tab)) return;
+    window.scrollTo(0,0);
+    if (requested) history.replaceState(null,'',location.pathname);
     if (tab === currentTab) return;
     setVisitedTabs(prev => {
       if (prev.has(tab)) return prev;
@@ -96,6 +88,55 @@ export const MainAppContent: React.FC = () => {
     localStorage.setItem('nmk_active_tab', tab);
   };
 
+  useEffect(() => {
+    const online = () => { if (!user) location.reload(); else setOffline(false); };
+    const disconnect = () => setOffline(true);
+    window.addEventListener('online',online);
+    window.addEventListener('offline',disconnect);
+    return () => {
+      window.removeEventListener('online',online);
+      window.removeEventListener('offline',disconnect);
+    };
+  }, [user]);
+  useEffect(() => {
+    if (!user && activeUser) {
+      setActiveUser(undefined);
+      setProofCreditor(undefined);
+      setCurrentTab('dashboard');
+      setVisitedTabs(new Set(['dashboard']));
+      setShowAddExpense(false);
+      setActiveAdminForm('HOUSEHOLD');
+    }
+    if (user) {
+      setActiveUser(user.id);
+      if (currentTab === 'admin' && !user.isAdmin) setCurrentTab('dashboard');
+    }
+  }, [user,currentTab]);
+  useEffect(() => {
+    const open = (e: MessageEvent) => {
+      if (e.data?.type !== 'OPEN') return;
+      const tab = new URL(e.data.url,location.origin).searchParams.get('tab') || 'dashboard';
+      if (!['dashboard','ledger','settlements','pantry','profile'].includes(tab)) return;
+      setShowRecentActivity(false);
+      clearApiCache();
+      setCurrentTab(tab);
+      if (!showAddExpense) setRefreshKey(x => x + 1);
+    };
+    navigator.serviceWorker?.addEventListener('message',open);
+    window.addEventListener('nmk-native-open',open as EventListener);
+    return () => {
+      navigator.serviceWorker?.removeEventListener('message',open);
+      window.removeEventListener('nmk-native-open',open as EventListener);
+    };
+  },[currentTab,showAddExpense]);
+  if ((offline && !user) || (token && !user && !isLoading)) return (
+    <div className="welcome"><div className="welcome-panel">
+      <section className="journey welcome-art"><h1>Namma Mane Karchu</h1></section>
+      <div className="welcome-form install-help"><h2>{offline ? 'You’re offline' : 'Unable to connect'}</h2>
+        <p>Reconnect to load your private household information.</p>
+        <button className="btn-primary" onClick={() => location.reload()}>Try again</button>
+      </div></div></div>
+  );
   if (isLoading) {
     return <AppLoader fullscreen message="Getting things ready..." showFooter />;
   }
@@ -114,6 +155,7 @@ export const MainAppContent: React.FC = () => {
       {/* Direct Android APK Download & 1-Tap App Install Banner */}
       <InstallAppBanner />
 
+      {offline && <aside role="status" className="release">Offline · Reconnect before saving changes.</aside>}
       {/* Smooth Page-to-Page Branded Loader Transition */}
       {isPageTransitioning && (
         <AppLoader fullscreen message={pageTransitionMsg} showFooter={false} />
@@ -128,7 +170,6 @@ export const MainAppContent: React.FC = () => {
           <div style={{ display: currentTab === 'dashboard' ? 'block' : 'none' }}>
             <DashboardView
               key={`dash_${refreshKey}`}
-              onOpenAddExpense={() => setShowAddExpense(true)}
               setCurrentTab={setCurrentTab}
             />
           </div>
@@ -169,7 +210,7 @@ export const MainAppContent: React.FC = () => {
 
         {visitedTabs.has('settlements') && (
           <div style={{ display: currentTab === 'settlements' ? 'block' : 'none' }}>
-            <SettlementsView key={`settle_${refreshKey}`} onNavigateToTab={setCurrentTab} />
+            <SettlementsView proofCreditor={proofCreditor} onProofOpened={() => setProofCreditor(undefined)} key={`settle_${refreshKey}`} onNavigateToTab={setCurrentTab} />
           </div>
         )}
 
@@ -218,7 +259,10 @@ export const MainAppContent: React.FC = () => {
       {/* Quick Add Expense Sheet with PhonePe-style Success Animation */}
       <QuickAddModal
         isOpen={showAddExpense}
-        onClose={() => setShowAddExpense(false)}
+        onClose={() => {
+          if (action === 'add') history.replaceState(null,'',location.pathname);
+          setShowAddExpense(false);
+        }}
         onExpenseAdded={() => {
           setRefreshKey((prev) => prev + 1);
         }}
@@ -227,6 +271,12 @@ export const MainAppContent: React.FC = () => {
       {/* Auto-Popup Recent Activity Catch-Up Modal (5 Transactions, Animated Admin Reminders & Grouped Settlements) */}
       <RecentActivityModal
         isOpen={showRecentActivity}
+        onPaymentReported={creditorId => {
+          clearApiCache();
+          setProofCreditor(creditorId);
+          setRefreshKey(key => key+1);
+          setCurrentTab('settlements');
+        }}
         onClose={() => {
           setShowRecentActivity(false);
           sessionStorage.setItem('nmk_activity_modal_seen_session', 'true');

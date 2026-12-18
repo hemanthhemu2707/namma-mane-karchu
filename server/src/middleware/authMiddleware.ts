@@ -21,9 +21,6 @@ export interface AuthenticatedRequest extends Request {
   user?: AuthUser;
 }
 
-// In-memory cache for validated users to avoid DB pool exhaustion on parallel requests
-const userValidationCache = new Map<number, { user: AuthUser; expiresAt: number }>();
-
 export const requireAuth = async (
   req: AuthenticatedRequest,
   res: Response,
@@ -51,48 +48,17 @@ export const requireAuth = async (
 
   const resolvedUserId = Number(decoded.userId || decoded.id || decoded.sub || 0);
   const resolvedFamilyId = Number(decoded.familyId || decoded.family_id || decoded.fam_id || 0);
-  const resolvedIsAdmin = Boolean(decoded.isAdmin ?? decoded.is_admin);
-  const resolvedName = decoded.name || 'User';
-  const resolvedEmail = decoded.email || '';
-
-  if (!resolvedUserId) {
-    res.status(401).json({ success: false, message: 'Invalid session token payload.' });
+  if (!resolvedUserId || !resolvedFamilyId) {
+    res.status(401).json({success:false,message:'Invalid session.'});
     return;
   }
-
-  // 1. Check in-memory validation cache (TTL: 5 minutes)
-  const cached = userValidationCache.get(resolvedUserId);
-  if (cached && cached.expiresAt > Date.now()) {
-    req.user = cached.user;
-    next();
-    return;
-  }
-
-  // Fast-path for read-only GET requests: trust cryptographically verified JWT to avoid an extra DB round-trip on cold serverless containers
-  if (req.method === 'GET' && resolvedFamilyId > 0) {
-    const jwtUser: AuthUser = {
-      userId: resolvedUserId,
-      email: resolvedEmail,
-      familyId: resolvedFamilyId,
-      isAdmin: resolvedIsAdmin,
-      name: resolvedName
-    };
-    userValidationCache.set(resolvedUserId, {
-      user: jwtUser,
-      expiresAt: Date.now() + 300000
-    });
-    req.user = jwtUser;
-    next();
-    return;
-  }
-
-  // 2. Validate against Database with graceful fallback to verified JWT payload
+  // Restrict every request to the current approved membership and role.
   try {
     const userResult = await query(
       `SELECT us_id, us_email_add, us_family_id, us_is_admin, us_name
        FROM expance.tbluser
-       WHERE us_id = $1 AND us_isactive = 1 AND us_approve_status = 1`,
-      [resolvedUserId]
+       WHERE us_id = $1 AND us_family_id = $2 AND us_isactive = 1 AND us_approve_status = 1`,
+      [resolvedUserId, resolvedFamilyId]
     );
 
     if (userResult.rows.length > 0) {
@@ -105,30 +71,12 @@ export const requireAuth = async (
         name: current.us_name
       };
 
-      userValidationCache.set(resolvedUserId, {
-        user: authenticatedUser,
-        expiresAt: Date.now() + 300000 // 5 minute cache
-      });
-
       req.user = authenticatedUser;
       next();
       return;
     }
   } catch (dbError) {
-    console.warn('DB user validation warning, falling back to cryptographically verified JWT:', dbError);
-  }
-
-  // Graceful fallback to verified token payload so transient DB pool hiccups never block users
-  if (resolvedUserId > 0) {
-    const fallbackUser: AuthUser = {
-      userId: resolvedUserId,
-      email: resolvedEmail,
-      familyId: resolvedFamilyId,
-      isAdmin: resolvedIsAdmin,
-      name: resolvedName
-    };
-    req.user = fallbackUser;
-    next();
+    res.status(503).json({success:false,message:'Unable to verify membership. Try again.'});
     return;
   }
 

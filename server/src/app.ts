@@ -102,6 +102,7 @@ dotenv.config();
 export const app: Application = express();
 
 // Middlewares
+app.use((_req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); });
 app.use(cors({ origin: true, credentials: true }));
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));

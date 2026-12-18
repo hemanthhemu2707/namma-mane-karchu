@@ -389,8 +389,8 @@ export const UpiPaymentModal: React.FC<UpiPaymentModalProps> = ({
                 fontSize: 12,
                 fontWeight: 600,
                 borderRadius: 12,
-                color: '#5F259F',
-                borderColor: 'rgba(95, 37, 159, 0.3)'
+                color: 'var(--primary)',
+                borderColor: 'rgba(213, 72, 16, 0.3)'
               }}
             >
               PhonePe

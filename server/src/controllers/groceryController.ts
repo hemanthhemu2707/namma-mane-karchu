@@ -77,8 +77,8 @@ export const createGroceryItem = async (req: AuthenticatedRequest, res: Response
     if (userId) {
       sendPushToFamily(familyId, userId, {
         title: '🛒 Pantry Need Added',
-        body: `${req.user?.name || 'A roommate'} added "${name.trim()}" to the household pantry list`,
-        url: '/#pantry',
+        body: 'Open the pantry to review household activity.',
+        url: '/?tab=pantry',
         tag: 'pantry-added'
       }).catch(err => console.error('Push notification trigger error:', err));
     }
@@ -277,10 +277,10 @@ export const convertGroceryToExpense = async (req: AuthenticatedRequest, res: Re
 
     await client.query('COMMIT');
 
-    sendPushToFamily(familyId, payerId, {
+    sendPushToFamily(familyId, currentUserId, {
       title: '🛒 Pantry Converted to Expense',
-      body: `${req.user?.name || 'A roommate'} purchased pantry items and logged ₹${amountNumber.toFixed(2)} to expenses`,
-      url: '/#pantry',
+      body: 'Open the pantry to review household activity.',
+      url: '/?tab=pantry',
       tag: 'pantry-converted'
     }).catch(err => console.error('Push notification trigger error:', err));
 

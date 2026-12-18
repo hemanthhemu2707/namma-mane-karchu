@@ -1,3 +1,4 @@
+import { unsubscribeFromPushNotifications } from '../utils/pushNotifications';
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { api, getStoredToken, setStoredToken, clearStoredToken } from '../api/client';
 import { User, Family } from '@family-expense-tracker/shared';
@@ -18,58 +19,30 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-function getSavedUser(): User | null {
-  try {
-    const raw = localStorage.getItem('nmk_user');
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
-
-function getSavedFamily(): Family | null {
-  try {
-    const raw = localStorage.getItem('nmk_family');
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
-
-function getSavedMembers(): User[] {
-  try {
-    const raw = localStorage.getItem('nmk_members');
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
-}
+// Avoid displaying a previously signed-in household before membership is verified.
+for (const key of ['nmk_user','nmk_family','nmk_members']) localStorage.removeItem(key);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [token, setToken] = useState<string | null>(getStoredToken());
-  const [user, setUser] = useState<User | null>(() => getSavedUser());
-  const [family, setFamily] = useState<Family | null>(() => getSavedFamily());
-  const [members, setMembers] = useState<User[]>(() => getSavedMembers());
-  const [isAdminMode, setIsAdminMode] = useState<boolean>(() => {
-    const u = getSavedUser();
-    return !!u?.isAdmin;
-  });
-  // If we already have saved user and token, don't block the screen with fullscreen loader!
-  const [isLoading, setIsLoading] = useState<boolean>(() => !getStoredToken() || !getSavedUser());
+  const [user, setUser] = useState<User | null>(null);
+  const [family, setFamily] = useState<Family | null>(null);
+  const [members, setMembers] = useState<User[]>([]);
+  const [isAdminMode, setIsAdminMode] = useState(false);
+  const [isLoading, setIsLoading] = useState(!!token);
 
   const fetchProfile = async (isInitial = false) => {
+    const session = getStoredToken();
     try {
       if (isInitial && !user) {
         setIsLoading(true);
       }
       const res = await api.getMe();
+      if (session !== getStoredToken()) return;
       if (res.success) {
+        setIsAdminMode(!!res.user.isAdmin);
         setUser(res.user);
         setFamily(res.family);
         setMembers(res.members || []);
-        localStorage.setItem('nmk_user', JSON.stringify(res.user));
-        if (res.family) localStorage.setItem('nmk_family', JSON.stringify(res.family));
-        if (res.members) localStorage.setItem('nmk_members', JSON.stringify(res.members));
       }
     } catch (err: any) {
       console.warn('Profile sync notice:', err);
@@ -80,7 +53,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         err?.message?.includes('401') ||
         err?.message?.toLowerCase().includes('token expired') ||
         err?.message?.toLowerCase().includes('jwt expired');
-      if (isUnauthorized) {
+      if (isUnauthorized && session === getStoredToken()) {
         logout();
       }
     } finally {
@@ -119,8 +92,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(res.user);
       setFamily(res.family);
       setIsAdminMode(res.user.isAdmin);
-      localStorage.setItem('nmk_user', JSON.stringify(res.user));
-      if (res.family) localStorage.setItem('nmk_family', JSON.stringify(res.family));
       await fetchProfile();
     } else {
       throw new Error(res.message || 'Login failed');
@@ -133,12 +104,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setStoredToken(res.token);
       setToken(res.token);
       setUser(res.user);
-      localStorage.setItem('nmk_user', JSON.stringify(res.user));
       await fetchProfile();
     }
   };
 
   const logout = () => {
+    const current = getStoredToken();
+    localStorage.removeItem('nmk_active_tab');
+    if (current) void unsubscribeFromPushNotifications(current).catch(() => console.warn("Unable to contact notification service"));
     clearStoredToken();
     localStorage.removeItem('nmk_user');
     localStorage.removeItem('nmk_family');

@@ -303,10 +303,10 @@ export const createExpense = async (req: AuthenticatedRequest, res: Response): P
     invalidateReportCache(familyId);
 
     // Trigger instant web push notification to household roommates
-    sendPushToFamily(familyId, payerId, {
+    sendPushToFamily(familyId, currentUserId, {
       title: '💸 New Household Expense Added',
-      body: `${req.user?.name || 'A roommate'} added ₹${amountNumber.toFixed(2)} for "${description || 'Household Expense'}"`,
-      url: '/#ledger',
+      body: 'Open the ledger to review household activity.',
+      url: '/?tab=ledger',
       tag: 'household-expense'
     }).catch(err => console.error('Push notification trigger error:', err));
 
@@ -480,8 +480,8 @@ export const updateExpense = async (req: AuthenticatedRequest, res: Response): P
     // Trigger instant web push notification to household roommates
     sendPushToFamily(familyId, currentUserId, {
       title: '✏️ Household Expense Updated',
-      body: `${req.user?.name || 'A roommate'} updated expense for "${description || 'Household Expense'}" (₹${amountNumber.toFixed(2)})`,
-      url: '/#ledger',
+      body: 'Open the ledger to review household activity.',
+      url: '/?tab=ledger',
       tag: 'household-expense'
     }).catch(err => console.error('Push notification trigger error:', err));
 

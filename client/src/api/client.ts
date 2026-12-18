@@ -1,15 +1,16 @@
 const API_BASE = '/api';
+const tokenStore = window.ReactNativeWebView ? sessionStorage : localStorage;
 
 export function getStoredToken(): string | null {
-  return localStorage.getItem('nmk_token');
+  return tokenStore.getItem('nmk_token');
 }
 
 export function setStoredToken(token: string): void {
-  localStorage.setItem('nmk_token', token);
+  tokenStore.setItem('nmk_token', token);
 }
 
 export function clearStoredToken(): void {
-  localStorage.removeItem('nmk_token');
+  tokenStore.removeItem('nmk_token');
   localStorage.removeItem('nmk_user');
   clearApiCache();
 }
@@ -54,13 +55,14 @@ async function request<T>(endpoint: string, options: RequestInit = {}, useCache 
 
   const response = await fetch(`${API_BASE}${endpoint}`, {
     ...options,
+    cache: 'no-store',
     headers
   });
 
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(data.message || `Request failed with status ${response.status}`);
+    throw Object.assign(new Error(data.message || `Request failed with status ${response.status}`), { status:response.status });
   }
 
   if (useCache) {
@@ -263,8 +265,8 @@ export const api = {
     options: { phoneNumber?: string; onMessage: (data: any) => void; onError?: (err: any) => void }
   ): (() => void) => {
     const token = getStoredToken();
-    const phoneParam = options.phoneNumber ? `&phoneNumber=${encodeURIComponent(options.phoneNumber)}` : '';
-    const url = `${API_BASE}/admin/whatsapp/pair-live?token=${encodeURIComponent(token || '')}${phoneParam}`;
+    const phoneParam = options.phoneNumber ? `?phoneNumber=${encodeURIComponent(options.phoneNumber)}` : '';
+    const url = `${API_BASE}/admin/whatsapp/pair-live${phoneParam}`;
 
     const controller = new AbortController();
 

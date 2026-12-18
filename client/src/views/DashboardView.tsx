@@ -50,12 +50,10 @@ import { SavingsPotModal } from '../components/SavingsPotModal';
 import { TripsEventsModal } from '../components/TripsEventsModal';
 
 interface DashboardViewProps {
-  onOpenAddExpense: () => void;
   setCurrentTab: (tab: string) => void;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
-  onOpenAddExpense,
   setCurrentTab
 }) => {
   const { user, family, members } = useAuth();
@@ -84,7 +82,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [trendsData, setTrendsData] = useState<any>(null);
   const [trendsLoading, setTrendsLoading] = useState<boolean>(false);
 
-  // Smart Household Hub Modals
+  // Household tools Modals
   const [showRecurringModal, setShowRecurringModal] = useState<boolean>(false);
   const [showSavingsModal, setShowSavingsModal] = useState<boolean>(false);
   const [showTripsModal, setShowTripsModal] = useState<boolean>(false);
@@ -225,8 +223,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const netBal = metrics?.personalNetBalance || 0;
   const isSettled = Math.abs(netBal) < 0.01;
   const isNetPositive = netBal > 0;
-  const startDay = family?.billCycleStartDay || 1;
-  const cycleWindow = startDay === 1 ? '1st – 30th of month' : `${startDay}th – ${startDay - 1}th of month`;
+  const shortDate = (day: string) => new Date(day + 'T12:00:00').toLocaleDateString('en-IN', {day:'numeric',month:'short'});
+  const cycle = metrics?.cycleStats;
+  const cycleWindow = cycle?.cycleStart && cycle?.cycleEnd ? shortDate(cycle.cycleStart) + ' – ' + shortDate(cycle.cycleEnd) : 'This cycle';
   const categories = metrics?.categoryDistribution || [];
 
   // Home details resolution
@@ -301,7 +300,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   );
 
   return (
-    <div style={{ padding: '16px 16px 100px 16px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div className="home-grid">
       {/* DB Connection / Sync Warning Banner */}
       {loadError && (
         <div
@@ -335,131 +334,121 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       )}
 
-      {/* 1-Tap Animated Catch-Up Bar: Recent 5 Transactions & Settlements */}
-      <div
-        onClick={() => window.dispatchEvent(new CustomEvent('nmk-open-recent-activity'))}
-        className="admin-reminder-glow-card"
-        style={{
-          cursor: 'pointer',
-          padding: '10px 14px',
-          borderRadius: 16,
-          background: 'linear-gradient(135deg, rgba(124, 58, 237, 0.16) 0%, rgba(236, 72, 153, 0.1) 100%)',
-          border: '1.2px solid rgba(167, 139, 250, 0.35)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 10,
-          transition: 'all 0.2s ease'
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-          <div
+      <section className="overview">
+        <div className="journey">
+          <div className="between"><b>Household spend</b>
+            <button onClick={() => setCurrentTab('analytics')}><Calendar size={14}/>{cycleWindow}<ChevronRight size={13}/></button>
+          </div>
+          <strong style={{'--digits': formatCurrencyINR(metrics.familySpentThisMonth || 0).length} as React.CSSProperties}>{formatCurrencyINR(metrics.familySpentThisMonth || 0)}</strong>
+          <button onClick={() => setCurrentTab('ledger')}>View ledger <ArrowRight size={15}/></button>
+        </div>
+        <div className="overview-stats">
+          <button onClick={() => setCurrentTab('analytics')}>You paid this cycle<b>{formatCurrencyINR(metrics.personalSpentThisMonth || 0)}</b></button>
+          <button onClick={() => document.getElementById('house-members')?.scrollIntoView({block:'center'})}>
+            Household members
+            <span className="people">{members.slice(0,4).map(m => <i key={m.id}>{m.name?.[0]}</i>)}<b>{members.length || metrics.familyMembersCount || 0}</b></span>
+          </button>
+        </div>
+        <div className="between dues">
+          <div>{isSettled ? 'Settled up' : isNetPositive ? 'You’re owed' : 'You owe'} · All time
+            <b style={{color: isNetPositive || isSettled ? 'var(--success-text)' : 'var(--error-text)'}}>{formatCurrencyINR(Math.abs(netBal))}</b>
+          </div>
+          <button onClick={() => setCurrentTab('settlements')}>Settlements <ChevronRight size={15}/></button>
+        </div>
+      </section>
+      <div className="quick-links">
+        <button onClick={() => setCurrentTab('bill')}><FileText/>Bills</button>
+        <button onClick={() => setCurrentTab('settlements')}><ArrowLeftRight/>Settle</button>
+        <button onClick={() => setCurrentTab('pantry')}><ShoppingBag/>Pantry</button>
+        <button onClick={() => setCurrentTab('vault')}><FolderLock/>Vault</button>
+      </div>
+      {/* 9. Recent Expenses Ledger Strip */}
+      <div className="fintech-card recent">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+          <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>
+            Recent Expenses
+          </h3>
+          <button
+            onClick={() => setCurrentTab('ledger')}
             style={{
-              width: 32,
-              height: 32,
-              borderRadius: 10,
-              background: '#7C3AED',
-              color: '#FFFFFF',
+              background: 'none',
+              border: 'none',
+              color: 'var(--primary)',
+              fontSize: 13,
+              fontWeight: 600,
+              cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: '0 2px 8px rgba(124, 58, 237, 0.4)',
-              flexShrink: 0
+              gap: 2
             }}
           >
-            <Sparkles size={16} />
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-primary)' }}>
-                Activity Catch-Up
-              </span>
-              <span
+            <span>View Ledger</span>
+            <ArrowRight size={14} />
+          </button>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {(!metrics?.recentExpenses || metrics.recentExpenses.length === 0) ? (
+            <div style={{ textAlign: 'center', padding: '24px 0', color: 'var(--text-secondary)', fontSize: 13 }}>
+              No expenses recorded in this cycle yet.
+            </div>
+          ) : (
+            metrics.recentExpenses.map((exp: any) => (
+              <div
+                key={exp.id}
+                onClick={() => setSelectedReceipt(exp)}
                 style={{
-                  fontSize: 10,
-                  fontWeight: 700,
-                  padding: '1px 6px',
-                  borderRadius: 6,
-                  background: 'rgba(16, 185, 129, 0.2)',
-                  color: '#10B981'
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '12px 14px',
+                  background: 'var(--bg-app)',
+                  borderRadius: 14,
+                  cursor: 'pointer',
+                  border: '1px solid var(--border-subtle)',
+                  transition: 'background var(--transition-fast)'
                 }}
               >
-                5 Recent
-              </span>
-            </div>
-            <span style={{ fontSize: 11, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
-              Tap to see latest transactions & settlements
-            </span>
-          </div>
-        </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <CategoryIconBadge categoryName={exp.categoryName} size={20} badgeSize={42} />
+                  <div>
+                    <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>
+                      {exp.name}
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 5 }}>
+                      {(() => {
+                        const payer = members.find((m) => m.id === exp.userId);
+                        return payer?.photo ? (
+                          <img
+                            src={payer.photo}
+                            alt={exp.userName}
+                            style={{ width: 16, height: 16, borderRadius: '50%', objectFit: 'cover' }}
+                          />
+                        ) : null;
+                      })()}
+                      <strong>{exp.userName}</strong> • {new Date(exp.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+                    </div>
+                  </div>
+                </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4, color: '#A78BFA', fontSize: 12, fontWeight: 700, flexShrink: 0 }}>
-          <span>View</span>
-          <ChevronRight size={14} />
+                <div style={{ textAlign: 'right' }}>
+                  <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>
+                    {formatCurrencyINR(parseFloat(exp.price))}
+                  </div>
+                  <div style={{ fontSize: 11, color: 'var(--primary)', fontWeight: 600, marginTop: 2 }}>
+                    Receipt ›
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
         </div>
       </div>
 
-      {/* 1. Household Summary & Bill Cycle Row (Theme Responsive) */}
-      <div
-        className="fintech-card"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '12px 14px',
-          borderRadius: '18px',
-          gap: 8,
-          flexWrap: 'nowrap'
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
-          <div
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 10,
-              background: 'var(--primary-subtle)',
-              color: 'var(--primary)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0
-            }}
-          >
-            <Calendar size={18} strokeWidth={2.3} />
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600 }}>Cycle</div>
-            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cycleWindow}</div>
-          </div>
-        </div>
-        <div
-          className="active-cycle-badge"
-          style={{
-            background: 'var(--primary-subtle)',
-            color: 'var(--primary)',
-            padding: '4px 10px',
-            borderRadius: 16,
-            fontWeight: 700,
-            fontSize: 10.5,
-            letterSpacing: '0.4px',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 5,
-            whiteSpace: 'nowrap',
-            flexShrink: 0,
-            lineHeight: 1.2
-          }}
-        >
-          <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--primary)', display: 'inline-block', flexShrink: 0 }} />
-          <span style={{ whiteSpace: 'nowrap' }}>ACTIVE CYCLE</span>
-        </div>
-      </div>
-
-      {/* Smart Household Hub: Standing Bills / Rent Radar, Savings Pot (Gullak), Trips & Events */}
+      {/* Household tools: Standing Bills / Rent Radar, Savings Pot (Gullak), Trips & Events */}
       <div className="fintech-card" style={{ padding: 14 }}>
         <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: 10 }}>
-          Smart Household Hub
+          Household tools
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
           {/* Bill Radar */}
@@ -480,7 +469,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               textAlign: 'center'
             }}
           >
-            <div style={{ width: 36, height: 36, borderRadius: 10, background: '#EDE9FE', color: '#7C3AED', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: 36, height: 36, borderRadius: 10, background: '#EDE9FE', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <CalendarClock size={18} />
             </div>
             <strong style={{ fontSize: 12, color: 'var(--text-primary)' }}>Bill Radar</strong>
@@ -714,298 +703,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       )}
 
-      {/* 3. Bento Grid Financial Overview Cards (Theme Responsive) */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-        {/* Personal Spent (You paid) */}
-        <div
-          className="fintech-card"
-          style={{
-            borderRadius: '20px',
-            padding: '18px 18px 16px 18px',
-            display: 'flex',
-            flexDirection: 'column'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-            <span style={{ fontSize: 13, color: 'var(--text-secondary)', fontWeight: 600 }}>
-              You paid
-            </span>
-            <div
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: 10,
-                background: 'var(--primary-subtle)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--primary)'
-              }}
-            >
-              <TrendingUp size={18} strokeWidth={2.5} />
-            </div>
-          </div>
-          <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.4px' }}>
-            {formatCurrencyINR(metrics?.personalSpentThisMonth || 0)}
-          </div>
-          <span style={{ fontSize: 12, color: 'var(--text-tertiary)', fontWeight: 500, display: 'block', marginTop: 3 }}>
-            Your contribution
-          </span>
-          {/* Purple accent indicator line */}
-          <div style={{ width: 44, height: 3.5, borderRadius: 2, background: 'var(--primary)', marginTop: 12 }} />
-        </div>
-
-        {/* Household Total Spent */}
-        <div
-          className="fintech-card"
-          style={{
-            borderRadius: '20px',
-            padding: '18px 18px 16px 18px',
-            display: 'flex',
-            flexDirection: 'column'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-            <span style={{ fontSize: 13, color: 'var(--text-secondary)', fontWeight: 600 }}>
-              Household total
-            </span>
-            <div
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: 10,
-                background: 'var(--warning-bg)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--warning-text)'
-              }}
-            >
-              <BarChart3 size={18} strokeWidth={2.5} />
-            </div>
-          </div>
-          <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.4px' }}>
-            {formatCurrencyINR(metrics?.familySpentThisMonth || 0)}
-          </div>
-          <span style={{ fontSize: 12, color: 'var(--text-tertiary)', fontWeight: 500, display: 'block', marginTop: 3 }}>
-            {homeName}
-          </span>
-          {/* Amber accent indicator line */}
-          <div style={{ width: 44, height: 3.5, borderRadius: 2, background: 'var(--warning-text)', marginTop: 12 }} />
-        </div>
-      </div>
-
-      {/* 4. Settlement Hero Card (Gradient with Settle Up Action) */}
-      <div
-        style={{
-          background: isSettled
-            ? 'linear-gradient(135deg, #10B981 0%, #059669 100%)'
-            : isNetPositive
-            ? 'linear-gradient(135deg, #059669 0%, #10B981 100%)'
-            : 'linear-gradient(135deg, #DC2626 0%, #EF4444 100%)',
-          color: '#FFFFFF',
-          padding: '22px 20px',
-          borderRadius: '24px',
-          boxShadow: isSettled
-            ? '0 10px 28px rgba(16, 185, 129, 0.25)'
-            : isNetPositive
-            ? '0 10px 28px rgba(16, 185, 129, 0.28)'
-            : '0 10px 28px rgba(220, 38, 38, 0.28)',
-          position: 'relative',
-          overflow: 'hidden'
-        }}
-      >
-        <div style={{ position: 'absolute', top: -30, right: -30, width: 130, height: 130, borderRadius: '50%', background: 'rgba(255, 255, 255, 0.08)', pointerEvents: 'none' }} />
-        <div style={{ position: 'absolute', bottom: -40, right: 30, width: 120, height: 120, borderRadius: '50%', background: 'rgba(255, 255, 255, 0.05)', pointerEvents: 'none' }} />
-
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              background: 'rgba(255, 255, 255, 0.22)',
-              padding: '4px 10px',
-              borderRadius: 20,
-              fontSize: 11,
-              fontWeight: 700,
-              letterSpacing: '0.5px'
-            }}
-          >
-            <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#FFFFFF', display: 'inline-block' }} />
-            <span>
-              {isSettled
-                ? 'ALL SETTLED UP'
-                : isNetPositive
-                ? 'YOU WILL RECEIVE'
-                : 'YOU NEED TO PAY'}
-            </span>
-          </div>
-
-          <button
-            onClick={() => setCurrentTab('settlements')}
-            style={{
-              background: '#FFFFFF',
-              color: isSettled ? '#059669' : isNetPositive ? '#059669' : '#DC2626',
-              border: 'none',
-              borderRadius: 24,
-              padding: '8px 18px',
-              fontSize: 13,
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              boxShadow: '0 4px 12px rgba(0, 0, 0, 0.12)',
-              transition: 'transform var(--transition-fast)'
-            }}
-          >
-            <span>{isSettled ? 'View Balances' : 'Settle up'}</span>
-            <ArrowRight size={14} strokeWidth={2.5} />
-          </button>
-        </div>
-
-        <div style={{ fontSize: 34, fontWeight: 800, marginTop: 14, letterSpacing: '-0.5px' }}>
-          {isSettled ? '₹0.00' : formatCurrencyINR(Math.abs(netBal))}
-        </div>
-
-        <p style={{ fontSize: 13, color: 'rgba(255, 255, 255, 0.95)', marginTop: 4, fontWeight: 500, margin: '4px 0 0 0' }}>
-          {isSettled
-            ? 'No pending dues with household roommates'
-            : isNetPositive
-            ? 'Roommates owe you for shared expenses this cycle'
-            : 'Settle your share before the bill cycle ends'}
-        </p>
-      </div>
-
-      {/* 5. QUICK ACTIONS 5-COLUMN GRID (Includes Direct Bill Generator Tab Shortcut) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 8, textAlign: 'center' }}>
-        {/* 1. Add Expense */}
-        <button
-          onClick={onOpenAddExpense}
-          style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: 0 }}
-        >
-          <div
-            style={{
-              width: 48,
-              height: 48,
-              borderRadius: '50%',
-              background: 'var(--primary-subtle)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--primary)',
-              boxShadow: '0 2px 8px rgba(95, 37, 159, 0.12)'
-            }}
-          >
-            <Plus size={22} strokeWidth={2.5} />
-          </div>
-          <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-primary)' }}>
-            Add
-          </span>
-        </button>
-
-        {/* 2. Bill Generator (Standalone Menu Tab) */}
-        <button
-          onClick={() => setCurrentTab('bill')}
-          style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: 0 }}
-        >
-          <div
-            style={{
-              width: 48,
-              height: 48,
-              borderRadius: '50%',
-              background: 'rgba(139, 92, 246, 0.15)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#8B5CF6',
-              boxShadow: '0 2px 8px rgba(139, 92, 246, 0.12)'
-            }}
-          >
-            <FileText size={20} strokeWidth={2.3} />
-          </div>
-          <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-primary)' }}>
-            Bills
-          </span>
-        </button>
-
-        {/* 3. Settlements */}
-        <button
-          onClick={() => setCurrentTab('settlements')}
-          style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: 0 }}
-        >
-          <div
-            style={{
-              width: 48,
-              height: 48,
-              borderRadius: '50%',
-              background: 'var(--success-bg)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--success-text)',
-              boxShadow: '0 2px 8px rgba(16, 185, 129, 0.12)'
-            }}
-          >
-            <ArrowLeftRight size={19} strokeWidth={2.5} />
-          </div>
-          <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-primary)' }}>
-            Settle
-          </span>
-        </button>
-
-        {/* 4. Home Vault */}
-        <button
-          onClick={() => setCurrentTab('vault')}
-          style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: 0 }}
-        >
-          <div
-            style={{
-              width: 48,
-              height: 48,
-              borderRadius: '50%',
-              background: 'var(--warning-bg)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--warning-text)',
-              boxShadow: '0 2px 8px rgba(245, 158, 11, 0.12)'
-            }}
-          >
-            <FolderLock size={19} strokeWidth={2.2} />
-          </div>
-          <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-primary)' }}>
-            Vault
-          </span>
-        </button>
-
-        {/* 5. Analytics */}
-        <button
-          onClick={() => setCurrentTab('analytics')}
-          style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: 0 }}
-        >
-          <div
-            style={{
-              width: 48,
-              height: 48,
-              borderRadius: '50%',
-              background: 'var(--info-bg)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--info-text)',
-              boxShadow: '0 2px 8px rgba(59, 130, 246, 0.12)'
-            }}
-          >
-            <BarChart3 size={19} strokeWidth={2.2} />
-          </div>
-          <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-primary)' }}>
-            Analytics
-          </span>
-        </button>
-      </div>
-
       {/* 6. PERSONAL VS FAMILY EXPENSE COMPARISON TREND CHART (YEAR & QUARTER/MONTH SELECTORS) */}
       <div className="fintech-card" style={{ padding: 18 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -1148,7 +845,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {chartItems[hoveredBarIndex].name || chartItems[hoveredBarIndex].monthName} {trendYear}
               </strong>
               <div style={{ display: 'flex', gap: 12 }}>
-                <span>You Paid: <strong style={{ color: '#7C3AED' }}>{formatCurrencyINR(chartItems[hoveredBarIndex].personal)}</strong></span>
+                <span>You Paid: <strong style={{ color: 'var(--primary)' }}>{formatCurrencyINR(chartItems[hoveredBarIndex].personal)}</strong></span>
                 <span>Household: <strong style={{ color: '#10B981' }}>{formatCurrencyINR(chartItems[hoveredBarIndex].family)}</strong></span>
               </div>
             </div>
@@ -1349,9 +1046,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       )}
 
-      {/* 8. Household Roommates Strip with Profile Avatars */}
+      {/* 8. Household members Strip with Profile Avatars */}
       {members && members.length > 0 && (
-        <div className="fintech-card" style={{ padding: '14px 16px' }}>
+        <div id="house-members" className="fintech-card" style={{ padding: '14px 16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <h3 style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
               Household Roommates ({members.length})
@@ -1449,89 +1146,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
       )}
-
-      {/* 9. Recent Expenses Ledger Strip */}
-      <div className="fintech-card">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-          <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>
-            Recent Expenses
-          </h3>
-          <button
-            onClick={() => setCurrentTab('ledger')}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: 'var(--primary)',
-              fontSize: 13,
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 2
-            }}
-          >
-            <span>View Ledger</span>
-            <ArrowRight size={14} />
-          </button>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {(!metrics?.recentExpenses || metrics.recentExpenses.length === 0) ? (
-            <div style={{ textAlign: 'center', padding: '24px 0', color: 'var(--text-secondary)', fontSize: 13 }}>
-              No expenses recorded in this cycle yet.
-            </div>
-          ) : (
-            metrics.recentExpenses.map((exp: any) => (
-              <div
-                key={exp.id}
-                onClick={() => setSelectedReceipt(exp)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '12px 14px',
-                  background: 'var(--bg-app)',
-                  borderRadius: 14,
-                  cursor: 'pointer',
-                  border: '1px solid var(--border-subtle)',
-                  transition: 'background var(--transition-fast)'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <CategoryIconBadge categoryName={exp.categoryName} size={20} badgeSize={42} />
-                  <div>
-                    <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>
-                      {exp.name}
-                    </div>
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 5 }}>
-                      {(() => {
-                        const payer = members.find((m) => m.id === exp.userId);
-                        return payer?.photo ? (
-                          <img
-                            src={payer.photo}
-                            alt={exp.userName}
-                            style={{ width: 16, height: 16, borderRadius: '50%', objectFit: 'cover' }}
-                          />
-                        ) : null;
-                      })()}
-                      <strong>{exp.userName}</strong> • {new Date(exp.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
-                    </div>
-                  </div>
-                </div>
-
-                <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>
-                    {formatCurrencyINR(parseFloat(exp.price))}
-                  </div>
-                  <div style={{ fontSize: 11, color: 'var(--primary)', fontWeight: 600, marginTop: 2 }}>
-                    Receipt ›
-                  </div>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      </div>
 
       {/* 8. SHARED HOUSEHOLD GROCERY & PANTRY CHECKLIST TEASER (PHASE 2) */}
       <div
@@ -1675,7 +1289,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                boxShadow: '0 4px 12px rgba(95, 37, 159, 0.25)'
+                boxShadow: '0 4px 12px rgba(213, 72, 16, 0.25)'
               }}
             >
               <Home size={22} strokeWidth={2.3} />

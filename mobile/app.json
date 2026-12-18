@@ -3,10 +3,11 @@
     "name": "Namma Mane Karchu",
     "slug": "namma-mane-karchu",
     "version": "1.0.0",
+    "plugins": ["expo-notifications"],
     "orientation": "portrait",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "splash": {
-      "backgroundColor": "#5f259f"
+      "backgroundColor": "#faf9f6"
     },
     "ios": {
       "supportsTablet": true

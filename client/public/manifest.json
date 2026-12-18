@@ -1,7 +1,7 @@
 {
   "short_name": "Namma Mane",
   "name": "Namma Mane Karchu - Family Expense Tracker",
-  "description": "Smart Family & Roommate Expense Suite with Instant PhonePe Settle, OCR, and Balances.",
+  "description": "Shared household expenses, bills, balances and settlements.",
   "icons": [
     {
       "src": "/icons/icon-192.png",
@@ -35,8 +35,8 @@
     "client_mode": ["navigate-existing", "auto"]
   },
   "capture_links": "existing-client-navigate",
-  "background_color": "#0B071A",
-  "theme_color": "#5F259F",
+  "background_color": "#faf9f6",
+  "theme_color": "#faf9f6",
   "display": "standalone",
   "display_override": [
     "window-controls-overlay",

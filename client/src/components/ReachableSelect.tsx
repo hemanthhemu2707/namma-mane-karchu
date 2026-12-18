@@ -90,6 +90,8 @@ export const ReachableSelect: React.FC<ReachableSelectProps> = ({
       {/* Trigger Button (Fixed In-Place Select Field) */}
       <button
         type="button"
+        aria-label={placeholder || sheetTitle}
+        aria-expanded={isOpen}
         disabled={disabled}
         onClick={() => {
           if (!disabled) {
@@ -164,7 +166,7 @@ export const ReachableSelect: React.FC<ReachableSelectProps> = ({
 
       {/* 1. FIXED IN-PLACE SEARCHABLE DROPDOWN (Anchored directly under the trigger) */}
       {isOpen && mode === 'dropdown' && (
-        <div
+        <div role="group" aria-label={sheetTitle}
           style={{
             position: 'absolute',
             top: 'calc(100% + 4px)',
@@ -269,7 +271,8 @@ export const ReachableSelect: React.FC<ReachableSelectProps> = ({
                     style={{
                       width: '100%',
                       padding: '8px 12px',
-                      borderRadius: 8,
+                      minHeight: 44,
+                      borderRadius: 12,
                       border: isSelected ? '1px solid var(--primary)' : '1px solid transparent',
                       background: isSelected ? 'var(--primary-subtle)' : 'transparent',
                       color: isSelected ? 'var(--primary)' : 'var(--text-primary)',

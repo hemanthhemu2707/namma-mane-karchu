@@ -35,10 +35,12 @@ import { isValidUpi, isValidPhone } from '../utils/validation';
 import { compressImageToBlob, uploadFileToBlob } from '../utils/blobUpload';
 
 export interface SettlementsViewProps {
+  proofCreditor?: number;
+  onProofOpened: () => void;
   onNavigateToTab?: (tab: string) => void;
 }
 
-export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTab }) => {
+export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTab, proofCreditor, onProofOpened }) => {
   const { user, family } = useAuth();
 
   // Primary Tab
@@ -235,6 +237,17 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
       fetchReport(fromDate, toDate);
     }
   };
+
+  // A catch-up payment uses the current report and the same proof form as the settlement screen.
+  useEffect(() => {
+    if (!proofCreditor || loading || !report) return;
+    const debt = report.settlements?.find((row:any) => row.debtorId === user?.id && row.creditorId === proofCreditor);
+    if (debt) {
+      setSelectedSettlement(debt);
+      setShowProofModal(true);
+    }
+    onProofOpened();
+  },[proofCreditor,loading,report,user?.id,onProofOpened]);
 
   // Trigger history search / filter changes
   useEffect(() => {
@@ -450,7 +463,7 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
   return (
     <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* Top Header & Tabs Switcher */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+      <div className="settlement-tabs" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <div style={{ display: 'flex', background: 'var(--border-subtle)', padding: 3, borderRadius: 12, flex: 1, minWidth: 0 }}>
           <button
             onClick={() => setActiveTab('SUMMARY')}
@@ -635,7 +648,7 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
             </div>
 
             {/* From & To Date Pickers */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <div className="date-field-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <div>
                 <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4, display: 'block' }}>
                   From Date
@@ -782,7 +795,7 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
           <div
             className="fintech-card"
             style={{
-              background: 'linear-gradient(135deg, #4A1B80 0%, #5F259F 100%)',
+              background: 'var(--action-fill)',
               color: '#FFFFFF',
               border: 'none',
               position: 'relative',
@@ -1099,7 +1112,7 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
                             href={`phonepe://pay?pa=${encodeURIComponent(s.creditorUpi)}&pn=${encodeURIComponent(s.creditorName)}&am=${s.amount.toFixed(2)}&tn=${encodeURIComponent('Namma Mane Settlement')}&cu=INR`}
                             style={{
                               minHeight: 34,
-                              background: '#5F259F',
+                              background: 'var(--action-fill)',
                               color: '#FFFFFF',
                               borderRadius: 8,
                               display: 'flex',
@@ -1108,7 +1121,7 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
                               fontSize: 11.5,
                               fontWeight: 700,
                               textDecoration: 'none',
-                              boxShadow: '0 2px 6px rgba(95, 37, 159, 0.3)'
+                              boxShadow: '0 2px 6px rgba(213, 72, 16, 0.3)'
                             }}
                             title="Open in PhonePe app"
                           >
@@ -1712,7 +1725,7 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
                         fontSize: 12,
                         color: '#FFFFFF',
                         fontWeight: 700,
-                        background: 'linear-gradient(135deg, var(--primary) 0%, #4C1D95 100%)',
+                        background: 'var(--action-fill)',
                         border: 'none',
                         borderRadius: 8,
                         padding: '6px 12px',
@@ -1720,7 +1733,7 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: 6,
-                        boxShadow: '0 2px 8px rgba(95, 37, 159, 0.25)'
+                        boxShadow: '0 2px 8px rgba(213, 72, 16, 0.25)'
                       }}
                     >
                       <Share2 size={13} />
@@ -1794,7 +1807,7 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
       {/* Upload Payment Proof Modal */}
       <BottomSheet
         isOpen={showProofModal}
-        onClose={() => setShowProofModal(false)}
+        onClose={() => { if (!isSubmitting) { setReceiptImage(''); setUtrRef(''); setNotes(''); setShowProofModal(false); } }}
         title="Upload Payment Proof"
         subtitle={`Submitting proof for ₹${selectedSettlement?.amount?.toFixed(2)} to ${selectedSettlement?.creditorName}`}
       >
@@ -1818,7 +1831,8 @@ export const SettlementsView: React.FC<SettlementsViewProps> = ({ onNavigateToTa
               accept="image/*"
               onChange={(e) => handleFileUpload(e, 'proof')}
               className="input-control"
-              required
+              disabled={isSubmitting}
+              required={!receiptImage}
             />
           </div>
 

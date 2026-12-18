@@ -138,13 +138,12 @@ test.describe('sign in', () => {
       });
     });
 
-    const categoriesResponse = page.waitForResponse((response) => response.url().endsWith('/api/expenses/categories'));
+    await page.evaluate(() => sessionStorage.setItem('nmk_activity_modal_seen_session','true'));
+    await page.setViewportSize({width:390,height:844});
+    await page.reload();
     await page.getByPlaceholder('Enter username or email').fill(user.email);
     await page.getByPlaceholder('Enter password').fill('test-password');
     await page.locator('form').getByRole('button', { name: 'Sign In' }).click();
-    const categoriesResult = await categoriesResponse;
-    console.log('CATEGORY RESPONSE', categoriesResult.url(), categoriesResult.status(), await categoriesResult.allHeaders(), await categoriesResult.text());
-
     await expect(page.getByText('Recent Expenses')).toBeVisible();
     await expect(page.getByText('No expenses recorded in this cycle yet.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add Expense' })).toBeVisible();
@@ -152,11 +151,9 @@ test.describe('sign in', () => {
     await page.getByRole('button', { name: 'Add Expense' }).click();
     await page.getByPlaceholder('0.00').fill('425');
     await page.getByPlaceholder('e.g. Milk & Curd, Grocery essentials').fill('Playwright groceries');
-    await page.getByRole('button', { name: 'Select expense category' }).click();
-    const categoryPicker = page.locator('.sheet-overlay').filter({ has: page.getByRole('heading', { name: 'Select Category' }) });
-    const groceriesOption = categoryPicker.getByRole('button', { name: 'Groceries', exact: true });
-    await expect(groceriesOption).toBeVisible();
-    await groceriesOption.click();
+    await page.getByRole('button', {name:'Select expense category'}).click();
+    await page.getByPlaceholder('Search Category...').fill('gro');
+    await page.getByRole('group',{name:'Select Category'}).getByRole('button',{name:'Groceries',exact:true}).click();
     await page.getByRole('button', { name: 'Record Expense' }).click();
     await expect(page.getByText('Recorded "Playwright groceries"')).toBeVisible();
     await page.getByRole('button', { name: 'Done' }).click();
@@ -164,7 +161,7 @@ test.describe('sign in', () => {
     // The app refreshes dashboard metrics after the successful create response.
     expect(expenses).toHaveLength(1);
     const dashboard = page.locator('main > div').first();
-    expect.soft(await dashboard.innerText()).toContain('Playwright groceries');
+    await expect(dashboard).toContainText('Playwright groceries');
     await page.getByRole('button', { name: 'Ledger', exact: true }).click();
     await expect(page.getByText('Expense Ledger', { exact: true })).toBeVisible();
     const search = page.getByPlaceholder('Search items, rent, groceries...');
@@ -174,7 +171,7 @@ test.describe('sign in', () => {
 
     await page.getByText('Playwright groceries', { exact: true }).last().click();
     await page.getByRole('button', { name: 'Delete' }).click();
-    await expect(page.getByText('Delete this expense?')).toBeVisible();
+    await expect(page.getByText('Delete Expense?')).toBeVisible();
     await page.getByRole('button', { name: 'Yes, Delete' }).click();
     await expect(page.getByText('Expense Deleted')).toBeVisible();
     await page.getByRole('button', { name: 'Done' }).click();
@@ -183,13 +180,14 @@ test.describe('sign in', () => {
     await page.getByRole('button', { name: 'Analytics', exact: true }).click();
     await expect(page.getByText('Expense Analytics & Velocity')).toBeVisible();
     await page.getByRole('button', { name: 'Settlements', exact: true }).click();
-    await expect(page.getByText('Pairwise Settlements')).toBeVisible();
+    await expect(page.getByText('Balances & Debts')).toBeVisible();
     await page.getByRole('button', { name: /Header Options/ }).click();
     await page.getByRole('button', { name: 'Home Vault' }).click();
     await expect(page.getByText('Home Vault & Documents')).toBeVisible();
     await page.getByRole('button', { name: 'Open Account Profile Form' }).click();
     await expect(page.getByPlaceholder('Your Full Name')).toBeVisible();
-    await page.getByRole('button', { name: 'Home', exact: true }).click();
+    await page.getByRole('navigation').getByRole('button', { name: 'Home', exact: true }).click();
+    await page.getByRole('button', {name:'Header Options'}).click();
     await page.getByRole('button', { name: 'Admin Console' }).click();
     await expect(page.getByText('Household Profile & Address Form')).toBeVisible();
     await page.getByRole('button', { name: 'Expense Categories Form' }).click();
@@ -197,8 +195,8 @@ test.describe('sign in', () => {
     await page.getByPlaceholder('e.g. Snacks, Milk, Broadband, Repairs').fill('Playwright Category');
     await page.getByRole('button', { name: 'Save New Category' }).click();
     await expect(page.getByText('Household Categories (2)')).toBeVisible();
-    page.once('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'Delete Playwright Category' }).click();
+    await page.getByRole('button', {name:'Confirm',exact:true}).click();
     await expect(page.getByText('Household Categories (1)')).toBeVisible();
   });
 });

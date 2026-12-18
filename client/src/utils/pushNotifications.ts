@@ -1,228 +1,116 @@
-/**
- * Web Push Notifications Utility for Namma Mane Karchu
- * Manages ServiceWorker PushManager subscriptions, VAPID key conversion, and backend synchronization.
- */
-
-const API_BASE_URL = '';
-
-function urlBase64ToUint8Array(base64String: string): Uint8Array {
-  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
-  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
-  const rawData = window.atob(base64);
-  const outputArray = new Uint8Array(rawData.length);
-  for (let i = 0; i < rawData.length; ++i) {
-    outputArray[i] = rawData.charCodeAt(i);
-  }
-  return outputArray;
-}
-
-export function isPushNotificationSupported(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    'serviceWorker' in navigator &&
-    'PushManager' in window &&
-    'Notification' in window
-  );
-}
-
-export function getPushPermissionState(): NotificationPermission | 'unsupported' {
-  if (!isPushNotificationSupported()) return 'unsupported';
-  return Notification.permission;
-}
-
-export async function getExistingPushSubscription(): Promise<PushSubscription | null> {
-  if (!isPushNotificationSupported()) return null;
-  try {
-    const registration = await navigator.serviceWorker.ready;
-    return await registration.pushManager.getSubscription();
-  } catch (err) {
-    console.warn('Failed to query existing push subscription:', err);
-    return null;
+type NativeResult = {endpoint?:string;error?:string};
+declare global {
+  interface Window {
+    ReactNativeWebView?: {postMessage: (message:string) => void};
   }
 }
 
-/**
- * Request notification permission, obtain browser push subscription, and sync with backend
- */
-export async function subscribeToPushNotifications(token: string): Promise<{
-  success: boolean;
-  message: string;
-  subscription?: PushSubscription;
-}> {
-  if (!isPushNotificationSupported()) {
-    return {
-      success: false,
-      message: 'Web push notifications are not supported by this browser/platform.'
-    };
+export const nativeApp = !!window.ReactNativeWebView;
+export const supported = nativeApp || ('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && window.isSecureContext);
+
+async function device(enable = false): Promise<string | undefined> {
+  if (!nativeApp) {
+    if (!supported) return;
+    const registration = await navigator.serviceWorker.getRegistration('/');
+    return (await registration?.pushManager.getSubscription())?.endpoint;
   }
-
-  // 1. Request native browser notification permission
-  const permission = await Notification.requestPermission();
-  if (permission !== 'granted') {
-    return {
-      success: false,
-      message: 'Notification permission was denied by the user.'
-    };
-  }
-
-  try {
-    // 2. Fetch public VAPID key from backend
-    const keyRes = await fetch(`${API_BASE_URL}/api/push/public-key`, {
-      headers: {
-        Authorization: `Bearer ${token}`
-      }
-    });
-
-    if (!keyRes.ok) {
-      throw new Error(`Failed to retrieve VAPID key: HTTP ${keyRes.status}`);
+  return new Promise((resolve,reject) => {
+    const id = crypto.randomUUID();
+    function finish() {
+      window.removeEventListener('nmk-device',receive);
+      clearTimeout(timer);
     }
-
-    const { publicKey } = await keyRes.json();
-    if (!publicKey) {
-      throw new Error('Server returned empty public VAPID key');
+    function receive(event: Event) {
+      const result: NativeResult & {id:string} = (event as CustomEvent).detail;
+      if (result.id !== id) return;
+      finish();
+      if (result.error) reject(new Error(result.error));
+      else resolve(result.endpoint);
     }
-
-    // 3. Register push subscription with browser PushManager
-    const registration = await navigator.serviceWorker.ready;
-    const applicationServerKey = urlBase64ToUint8Array(publicKey);
-
-    let subscription = await registration.pushManager.getSubscription();
-    if (!subscription) {
-      subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: applicationServerKey as any
-      });
-    }
-
-    const subJson = subscription.toJSON();
-
-    // 4. Send subscription credentials to backend
-    const syncRes = await fetch(`${API_BASE_URL}/api/push/subscribe`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`
-      },
-      body: JSON.stringify({
-        endpoint: subscription.endpoint,
-        keys: {
-          p256dh: subJson.keys?.p256dh,
-          auth: subJson.keys?.auth
-        },
-        userAgent: navigator.userAgent
-      })
-    });
-
-    const syncData = await syncRes.json();
-    if (!syncRes.ok || !syncData.success) {
-      throw new Error(syncData.message || 'Failed to register subscription on server');
-    }
-
-    return {
-      success: true,
-      message: 'Push notifications enabled successfully! 🔔',
-      subscription
-    };
-  } catch (error: any) {
-    console.error('subscribeToPushNotifications error:', error);
-    return {
-      success: false,
-      message: error?.message || 'Failed to complete push subscription'
-    };
-  }
+    const timer = setTimeout(() => { finish();reject(new Error('Device did not respond. Try again.')); },45000);
+    window.addEventListener('nmk-device',receive);
+    window.ReactNativeWebView?.postMessage(JSON.stringify({type:'DEVICE',enable,id}));
+  });
 }
 
-/**
- * Unsubscribe push subscription and remove endpoint from backend
- */
-export async function unsubscribeFromPushNotifications(token: string): Promise<{
-  success: boolean;
-  message: string;
-}> {
-  if (!isPushNotificationSupported()) {
-    return { success: false, message: 'Push notifications not supported.' };
+async function pushApi(token:string, path:string, body?:unknown) {
+  const response = await fetch('/api/push/' + path,{
+    headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+    cache:'no-store', method:body ? 'POST' : 'GET', body:JSON.stringify(body)
+  });
+  const data = await response.json();
+  if (!response.ok || !data.success) throw new Error(data.message || 'Unable to reach the notification service.');
+  return data;
+}
+
+const keyString = (key:ArrayBuffer|null) => key && btoa(String.fromCharCode(...new Uint8Array(key))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+
+export async function status(token:string) {
+  if (!supported) return false;
+  const endpoint = await device();
+  if (!endpoint) return false;
+  const remote = await pushApi(token,'status');
+  if (!remote.subscriptions?.some((row:{endpoint:string}) => row.endpoint === endpoint)) return false;
+  if (nativeApp) return true;
+  const registration = await navigator.serviceWorker.getRegistration('/');
+  const current = await registration?.pushManager.getSubscription();
+  const {publicKey} = await pushApi(token,'public-key');
+  return Notification.permission === 'granted' && keyString(current?.options.applicationServerKey || null) === publicKey;
+}
+
+export async function enable(token:string) {
+  if (nativeApp) {
+    const endpoint = await device(true);
+    if (!endpoint) throw new Error('Enable notifications in device settings.');
+    await pushApi(token,'subscribe',{endpoint});
+    return;
   }
+  if (await Notification.requestPermission() !== 'granted') throw new Error('Allow notifications in your device settings and try again.');
+  const {publicKey} = await pushApi(token,'public-key');
+  const registration = await navigator.serviceWorker.getRegistration('/');
+  if (!registration?.active) throw new Error('Wait for installation to finish, then try again.');
+  let sub = await registration.pushManager.getSubscription();
+  if (sub && keyString(sub.options.applicationServerKey) !== publicKey) {
+    await sub.unsubscribe();
+    sub = null;
+  }
+  const applicationServerKey = Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')),c => c.charCodeAt(0));
+  sub ||= await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey});
+  await pushApi(token,'subscribe',sub.toJSON());
+}
 
+export async function unsubscribeFromPushNotifications(token:string) {
+  const result = {success:true,message:'Notifications disabled.'};
+  if (!supported) return result;
+  const endpoint = await device();
+  if (!endpoint) return result;
   try {
-    const registration = await navigator.serviceWorker.ready;
-    const subscription = await registration.pushManager.getSubscription();
-
-    if (subscription) {
-      const endpoint = subscription.endpoint;
-      await subscription.unsubscribe();
-
-      await fetch(`${API_BASE_URL}/api/push/unsubscribe`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({ endpoint })
-      }).catch(() => undefined);
+    await pushApi(token,'unsubscribe',{endpoint});
+  } finally {
+    if (!nativeApp) {
+      const reg = await navigator.serviceWorker.getRegistration('/');
+      const sub = await reg?.pushManager.getSubscription();
+      if (sub?.endpoint === endpoint) await sub.unsubscribe();
+      const shown = await reg?.getNotifications();
+      shown?.forEach(n => n.close());
     }
-
-    return {
-      success: true,
-      message: 'Push notifications disabled.'
-    };
-  } catch (error: any) {
-    console.error('unsubscribeFromPushNotifications error:', error);
-    return {
-      success: false,
-      message: error?.message || 'Failed to unsubscribe'
-    };
   }
+  return result;
 }
 
-/**
- * Send an immediate test push notification from backend to this device
- */
-export async function sendTestPushNotification(token: string): Promise<{
-  success: boolean;
-  message: string;
-}> {
-  try {
-    const res = await fetch(`${API_BASE_URL}/api/push/test`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`
-      }
-    });
-
-    const data = await res.json();
-    return {
-      success: res.ok && data.success,
-      message: data.message || (res.ok ? 'Test push dispatched!' : 'Failed to send test push')
-    };
-  } catch (err: any) {
-    return {
-      success: false,
-      message: err?.message || 'Network error triggering test push'
-    };
-  }
+export async function testDevice(token:string) {
+  const endpoint = await device();
+  if (!endpoint) throw new Error('Enable alerts on this device first.');
+  return (await pushApi(token,'test',{endpoint})).message;
 }
 
-/**
- * Check backend database status of active subscriptions for current user
- */
-export async function fetchPushServerStatus(token: string): Promise<{
-  hasActiveSubscription: boolean;
-  subscriptionsCount: number;
-}> {
-  try {
-    const res = await fetch(`${API_BASE_URL}/api/push/status`, {
-      headers: {
-        Authorization: `Bearer ${token}`
-      }
-    });
-    if (!res.ok) return { hasActiveSubscription: false, subscriptionsCount: 0 };
-    const data = await res.json();
-    return {
-      hasActiveSubscription: Boolean(data.hasActiveSubscription),
-      subscriptionsCount: Number(data.subscriptionsCount || 0)
-    };
-  } catch {
-    return { hasActiveSubscription: false, subscriptionsCount: 0 };
-  }
+// Keep the existing push utility API available to other clients.
+export const getExistingPushSubscription = async () =>
+  (await navigator.serviceWorker.getRegistration('/'))?.pushManager.getSubscription();
+export async function subscribeToPushNotifications(token:string) {
+  await enable(token);
+  return {success:true,message:'Notifications enabled.'};
+}
+export async function sendTestPushNotification(token:string) {
+  return {success:true,message:await testDevice(token)};
 }

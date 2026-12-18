@@ -75,7 +75,7 @@ export const DownloadApkModal: React.FC<DownloadApkModalProps> = ({
           backgroundColor: 'var(--color-bg-card, #1A1333)',
           border: '1px solid var(--color-border, rgba(255, 255, 255, 0.12))',
           borderRadius: '24px',
-          boxShadow: '0 24px 60px rgba(0, 0, 0, 0.6), 0 0 40px rgba(95, 37, 159, 0.3)',
+          boxShadow: '0 24px 60px rgba(0, 0, 0, 0.6), 0 0 40px rgba(213, 72, 16, 0.3)',
           color: 'var(--color-text-main, #FFFFFF)',
           position: 'relative',
           padding: '24px'
@@ -112,12 +112,12 @@ export const DownloadApkModal: React.FC<DownloadApkModalProps> = ({
               width: '56px',
               height: '56px',
               borderRadius: '16px',
-              backgroundColor: '#5F259F',
-              backgroundImage: 'linear-gradient(135deg, #5F259F 0%, #431873 100%)',
+              backgroundColor: 'var(--primary)',
+              backgroundImage: 'var(--action-fill)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 8px 20px rgba(95, 37, 159, 0.4)',
+              boxShadow: '0 8px 20px rgba(213, 72, 16, 0.4)',
               flexShrink: 0
             }}
           >
@@ -150,8 +150,8 @@ export const DownloadApkModal: React.FC<DownloadApkModalProps> = ({
         {deferredPrompt && (
           <div
             style={{
-              backgroundColor: 'rgba(95, 37, 159, 0.15)',
-              border: '1px solid rgba(95, 37, 159, 0.4)',
+              backgroundColor: 'rgba(213, 72, 16, 0.15)',
+              border: '1px solid rgba(213, 72, 16, 0.4)',
               borderRadius: '18px',
               padding: '16px',
               marginBottom: '18px'
@@ -176,7 +176,7 @@ export const DownloadApkModal: React.FC<DownloadApkModalProps> = ({
                 padding: '12px 18px',
                 borderRadius: '14px',
                 border: 'none',
-                background: 'linear-gradient(135deg, #7C3AED 0%, #5F259F 100%)',
+                background: 'var(--action-fill)',
                 color: '#FFFFFF',
                 fontWeight: 700,
                 fontSize: '14px',
@@ -185,7 +185,7 @@ export const DownloadApkModal: React.FC<DownloadApkModalProps> = ({
                 justifyContent: 'center',
                 gap: '8px',
                 cursor: 'pointer',
-                boxShadow: '0 4px 14px rgba(124, 58, 237, 0.4)'
+                boxShadow: '0 4px 14px rgba(213, 72, 16, 0.4)'
               }}
             >
               <Zap size={16} /> 1-Tap Install Now
@@ -282,7 +282,7 @@ export const DownloadApkModal: React.FC<DownloadApkModalProps> = ({
                   width: '24px',
                   height: '24px',
                   borderRadius: '50%',
-                  backgroundColor: 'rgba(95, 37, 159, 0.3)',
+                  backgroundColor: 'rgba(213, 72, 16, 0.3)',
                   color: '#A78BFA',
                   fontSize: '12px',
                   fontWeight: 700,
@@ -305,7 +305,7 @@ export const DownloadApkModal: React.FC<DownloadApkModalProps> = ({
                   width: '24px',
                   height: '24px',
                   borderRadius: '50%',
-                  backgroundColor: 'rgba(95, 37, 159, 0.3)',
+                  backgroundColor: 'rgba(213, 72, 16, 0.3)',
                   color: '#A78BFA',
                   fontSize: '12px',
                   fontWeight: 700,
@@ -328,7 +328,7 @@ export const DownloadApkModal: React.FC<DownloadApkModalProps> = ({
                   width: '24px',
                   height: '24px',
                   borderRadius: '50%',
-                  backgroundColor: 'rgba(95, 37, 159, 0.3)',
+                  backgroundColor: 'rgba(213, 72, 16, 0.3)',
                   color: '#A78BFA',
                   fontSize: '12px',
                   fontWeight: 700,
@@ -351,7 +351,7 @@ export const DownloadApkModal: React.FC<DownloadApkModalProps> = ({
                   width: '24px',
                   height: '24px',
                   borderRadius: '50%',
-                  backgroundColor: 'rgba(95, 37, 159, 0.3)',
+                  backgroundColor: 'rgba(213, 72, 16, 0.3)',
                   color: '#A78BFA',
                   fontSize: '12px',
                   fontWeight: 700,

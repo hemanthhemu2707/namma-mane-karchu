@@ -42,7 +42,7 @@ export const ScrollToTopButton: React.FC = () => {
         background: 'var(--primary)',
         color: '#FFFFFF',
         border: '2px solid rgba(255, 255, 255, 0.25)',
-        boxShadow: '0 6px 20px rgba(95, 37, 159, 0.45)',
+        boxShadow: '0 6px 20px rgba(213, 72, 16, 0.45)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

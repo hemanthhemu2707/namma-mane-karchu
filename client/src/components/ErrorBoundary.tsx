@@ -86,7 +86,7 @@ export class ErrorBoundary extends Component<Props, State> {
                 minHeight: 46,
                 borderRadius: 12,
                 border: 'none',
-                background: 'linear-gradient(135deg, #6739B7 0%, #4C1D95 100%)',
+                background: 'var(--action-fill)',
                 color: '#FFFFFF',
                 fontSize: 14,
                 fontWeight: 700,

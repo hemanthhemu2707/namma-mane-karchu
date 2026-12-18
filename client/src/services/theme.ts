@@ -20,13 +20,13 @@ export const THEME_OPTIONS: ThemeOptionItem[] = [
   {
     id: 'light',
     label: 'Light',
-    subtitle: 'Clean Daylight Soft Slate & Crisp White',
+    subtitle: 'Warm white and orange',
     colorHex: '#5F259F'
   },
   {
     id: 'dark',
     label: 'Dark',
-    subtitle: 'Obsidian Graphite Slate & Indigo',
+    subtitle: 'Charcoal and peach',
     colorHex: '#6366F1'
   },
   {
@@ -39,8 +39,8 @@ export const THEME_OPTIONS: ThemeOptionItem[] = [
 
 export const STATUS_BAR_COLORS: Record<'phonepe' | 'light' | 'dark', string> = {
   phonepe: '#0B071A',
-  light: '#F7F8FA',
-  dark: '#090D16'
+  light: '#faf9f6',
+  dark: '#181715'
 };
 
 export function getSavedTheme(): ThemeName {
@@ -49,7 +49,7 @@ export function getSavedTheme(): ThemeName {
   if (saved === 'phonepe' || saved === 'light' || saved === 'dark' || saved === 'system') {
     return saved as ThemeName;
   }
-  return 'phonepe';
+  return 'light';
 }
 
 export function resolveTheme(preference: ThemeName, isSystemDark = false): 'phonepe' | 'light' | 'dark' {
@@ -57,7 +57,7 @@ export function resolveTheme(preference: ThemeName, isSystemDark = false): 'phon
   if (preference === 'light') return 'light';
   if (preference === 'dark') return 'dark';
   if (preference === 'system') {
-    return isSystemDark ? 'phonepe' : 'light';
+    return isSystemDark ? 'dark' : 'light';
   }
   return 'phonepe';
 }

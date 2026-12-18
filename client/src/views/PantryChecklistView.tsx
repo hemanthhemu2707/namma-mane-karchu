@@ -361,7 +361,7 @@ export const PantryChecklistView: React.FC<PantryChecklistViewProps> = ({ onBack
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                boxShadow: '0 4px 14px rgba(95, 37, 159, 0.3)'
+                boxShadow: '0 4px 14px rgba(213, 72, 16, 0.3)'
               }}
             >
               <ShoppingBag size={20} />

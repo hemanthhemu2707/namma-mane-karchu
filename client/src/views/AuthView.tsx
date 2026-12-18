@@ -187,18 +187,7 @@ export const AuthView: React.FC = () => {
   };
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        background: 'linear-gradient(180deg, #4A1B80 0%, #5F259F 36%, var(--bg-app) 36%)',
-        padding: '36px 16px',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif'
-      }}
-    >
+    <div className="welcome">
       {/* Branded Loader when submitting auth */}
       {isLoading && (
         <AppLoader
@@ -208,52 +197,13 @@ export const AuthView: React.FC = () => {
         />
       )}
 
-      <div style={{ width: '100%', maxWidth: 420 }}>
-        {/* Brand Banner */}
-        <div style={{ textAlign: 'center', color: '#FFFFFF', marginBottom: 24 }}>
-          <div
-            style={{
-              width: 58,
-              height: 58,
-              borderRadius: 18,
-              background: '#FFFFFF',
-              color: 'var(--primary)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontWeight: 800,
-              fontSize: 26,
-              margin: '0 auto 12px auto',
-              boxShadow: '0 10px 25px rgba(0, 0, 0, 0.15)'
-            }}
-          >
-            ₹
-          </div>
-          <h1
-            style={{
-              fontSize: 26,
-              fontWeight: 800,
-              letterSpacing: '-0.5px',
-              marginBottom: 4
-            }}
-          >
-            Namma Mane Karchu
-          </h1>
-          <p style={{ fontSize: 13, opacity: 0.9, fontWeight: 500 }}>
-            Manage your home. Together.
-          </p>
-        </div>
-
-        {/* Auth Card */}
-        <div
-          style={{
-            background: 'var(--bg-card)',
-            borderRadius: 24,
-            padding: '24px 20px',
-            boxShadow: '0 12px 36px rgba(95, 37, 159, 0.12)',
-            border: '1px solid var(--border-subtle)'
-          }}
-        >
+      <div className="welcome-panel">
+        <section className="journey welcome-art">
+          <span lang="kn">ನಮ್ಮ ಮನೆ ಖರ್ಚು</span>
+          <h1>Namma Mane Karchu</h1>
+          <p>Share expenses.<br/>Settle up together.</p>
+        </section>
+        <div className="welcome-form">
           {/* Segmented Control: Sign In / Register */}
           <div className="segmented-control" style={{ marginBottom: 20 }}>
             <button
@@ -514,6 +464,7 @@ export const AuthView: React.FC = () => {
         </div>
       </div>
 
+      <button className="install-link" onClick={() => window.dispatchEvent(new Event('open-install-apk-modal'))}>Install Namma Mane</button>
       {/* Forgot Password Modal */}
       {showForgotModal && (
         <div
@@ -687,9 +638,9 @@ export const AuthView: React.FC = () => {
                             fontWeight: 800,
                             borderRadius: 12,
                             border: digit ? '2px solid #7C3AED' : '1.5px solid var(--border-subtle)',
-                            background: digit ? 'rgba(124, 58, 237, 0.14)' : 'var(--bg-input, rgba(255, 255, 255, 0.06))',
+                            background: digit ? 'rgba(213, 72, 16, 0.14)' : 'var(--bg-input, rgba(255, 255, 255, 0.06))',
                             color: 'var(--text-primary)',
-                            boxShadow: digit ? '0 0 10px rgba(124, 58, 237, 0.35)' : 'none',
+                            boxShadow: digit ? '0 0 10px rgba(213, 72, 16, 0.35)' : 'none',
                             outline: 'none',
                             transition: 'all 0.15s ease'
                           }}

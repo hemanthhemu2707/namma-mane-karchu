@@ -273,7 +273,7 @@ export const TripsEventsModal: React.FC<TripsEventsModalProps> = ({
         {inspectedTrip && (
           <div
             style={{
-              background: 'linear-gradient(135deg, rgba(95, 37, 159, 0.1) 0%, rgba(59, 130, 246, 0.1) 100%)',
+              background: 'linear-gradient(135deg, rgba(213, 72, 16, 0.1) 0%, rgba(59, 130, 246, 0.1) 100%)',
               border: '1.5px solid var(--primary)',
               padding: 16,
               borderRadius: 16,

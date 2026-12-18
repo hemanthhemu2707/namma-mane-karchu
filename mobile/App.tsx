@@ -1,172 +1,104 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  RefreshControl,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View
-} from 'react-native';
-import { StatusBar } from 'expo-status-bar';
+import React, {useEffect, useRef, useState} from 'react';
+import {ActivityIndicator, Linking, Platform, Pressable, SafeAreaView, StyleSheet, Text, View, useColorScheme} from 'react-native';
+import {StatusBar} from 'expo-status-bar';
+import * as Notifications from 'expo-notifications';
+import Constants from 'expo-constants';
+import WebView, { WebViewMessageEvent } from 'react-native-webview';
 
-const API_BASE = (process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api').replace(/\/$/, '');
+const site = (process.env.EXPO_PUBLIC_API_URL || 'https://namma-mane-karchu.vercel.app/api').replace(/\/api\/?$/, '');
+const trusted = (url: string) => url === site + '/' || url.startsWith(site + '/?') || url.startsWith(site + '/#');
+const projectId = Constants.easConfig?.projectId || Constants.expoConfig?.extra?.eas?.projectId || process.env.EXPO_PUBLIC_EAS_PROJECT_ID;
 
-type Expense = { id: number; name: string; date: string; price: string | number; userName?: string; categoryName?: string };
-type Metrics = { familyName?: string; familySpentThisMonth?: number; personalSpentThisMonth?: number; personalNetBalance?: number; familyMembersCount?: number };
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({shouldShowAlert:true, shouldPlaySound:true, shouldSetBadge:false})
+});
 
-async function apiRequest<T>(path: string, token?: string, body?: unknown): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, {
-    method: body === undefined ? 'GET' : 'POST',
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) })
-  });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.message || `Request failed (${response.status})`);
-  return data;
+async function deviceToken(enable: boolean) {
+  if (!projectId) {
+    if (enable) throw new Error('This build needs the existing Expo project ID to enable alerts.');
+    return;
+  }
+  if (Platform.OS === 'android' && enable) {
+    await Notifications.setNotificationChannelAsync('household',{name:'Household activity',importance:Notifications.AndroidImportance.HIGH});
+  }
+  let permission = await Notifications.getPermissionsAsync();
+  if (!permission.granted && enable && permission.canAskAgain) permission = await Notifications.requestPermissionsAsync();
+  if (!permission.granted) return;
+  return (await Notifications.getExpoPushTokenAsync({projectId})).data;
 }
 
-const money = (value: unknown) => `₹${Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
+// The household UI, sign-in and API stay on the existing origin. Only device
+// registration and notification destinations cross the native boundary.
 export default function App() {
-  const [token, setToken] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [metrics, setMetrics] = useState<Metrics | null>(null);
-  const [expenses, setExpenses] = useState<Expense[]>([]);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-
-  const loadDashboard = useCallback(async (activeToken: string) => {
-    const [metricData, expenseData] = await Promise.all([
-      apiRequest<{ metrics: Metrics }>('/expenses/metrics', activeToken),
-      apiRequest<{ expenses: Expense[] }>('/expenses?limit=20', activeToken)
-    ]);
-    setMetrics(metricData.metrics);
-    setExpenses(expenseData.expenses || []);
-  }, []);
+  const view = useRef<WebView>(null);
+  const [failed,setFailed] = useState(false);
+  const [attempt,retry] = useState(0);
+  const dark = useColorScheme() === 'dark';
+  const loaded = useRef(false);
+  const pending = useRef('');
+  const lastId = useRef('');
+  const backgroundColor = dark ? '#181715' : '#faf9f6';
+  const color = dark ? '#fff' : '#322117';
+  const flush = () => {
+    if (!loaded.current || !pending.current) return;
+    view.current?.injectJavaScript(`window.dispatchEvent(new MessageEvent('nmk-native-open',{data:{type:'OPEN',url:${JSON.stringify(pending.current)}}}));true;`);
+    pending.current = '';
+  };
 
   useEffect(() => {
-    if (!token) return;
-    setLoading(true);
-    loadDashboard(token).catch(err => {
-      setError(err.message || 'Unable to load your household data.');
-      if (String(err.message).toLowerCase().includes('token') || String(err.message).toLowerCase().includes('account')) setToken('');
-    }).finally(() => setLoading(false));
-  }, [token, loadDashboard]);
+    const open = (response:Notifications.NotificationResponse|null) => {
+      const request = response?.notification.request;
+      const url = request?.content.data?.url;
+      if (!request || request.identifier === lastId.current || typeof url !== 'string' ||
+          !/^\/\?tab=(ledger|pantry|settlements|profile)$/.test(url)) return;
+      lastId.current = request.identifier;
+      pending.current = url;
+      flush();
+    };
+    const listener = Notifications.addNotificationResponseReceivedListener(open);
+    Notifications.getLastNotificationResponseAsync().then(open).catch(() => {});
+    return () => listener.remove();
+  },[]);
 
-  const signIn = async () => {
-    setError('');
-    setLoading(true);
-    try {
-      const result = await apiRequest<{ token: string }>('/auth/login', undefined, { userNameOrEmail: email.trim(), password });
-      setToken(result.token);
-      setPassword('');
-    } catch (err: any) {
-      setError(err.message || 'Sign in failed.');
-    } finally {
-      setLoading(false);
-    }
+  const handleMessage = async ({nativeEvent}:WebViewMessageEvent) => {
+    if (!trusted(nativeEvent.url)) return;
+    let request;
+    try { request = JSON.parse(nativeEvent.data); } catch { return; }
+    if (request?.type !== 'DEVICE' || !/^[a-f0-9-]{36}$/i.test(request.id)) return;
+    const result: {id:string;endpoint?:string;error?:string} = {id:request.id};
+    try { result.endpoint = await deviceToken(request.enable === true); }
+    catch (error) { result.error = projectId ? 'Unable to register for alerts. Check notification settings and try again.' : 'Expo project ID is missing from this build.'; }
+    view.current?.injectJavaScript(`if (location.origin === ${JSON.stringify(site)}) window.dispatchEvent(new CustomEvent('nmk-device',{detail:${JSON.stringify(result)}}));true;`);
   };
 
-  const refresh = async () => {
-    if (!token) return;
-    setRefreshing(true);
-    try { await loadDashboard(token); }
-    catch (err: any) { setError(err.message || 'Refresh failed.'); }
-    finally { setRefreshing(false); }
-  };
-
-  return (
-    <SafeAreaView style={styles.safe}>
-      <StatusBar style="light" />
-      <View style={styles.header}>
-        <Text style={styles.brand}>₹</Text>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.title}>Namma Mane Karchu</Text>
-          <Text style={styles.subtitle}>{metrics?.familyName || 'Household expenses'}</Text>
-        </View>
-        {!!token && <Pressable onPress={() => { setToken(''); setMetrics(null); setExpenses([]); }}><Text style={styles.signOut}>Sign out</Text></Pressable>}
-      </View>
-
-      {!token ? (
-        <KeyboardAvoidingView style={styles.center} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={styles.card}>
-            <Text style={styles.heading}>Sign in</Text>
-            <Text style={styles.muted}>Use your household account to view shared expenses.</Text>
-            <TextInput style={styles.input} autoCapitalize="none" keyboardType="email-address" placeholder="Username or email" value={email} onChangeText={setEmail} />
-            <TextInput style={styles.input} secureTextEntry placeholder="Password" value={password} onChangeText={setPassword} onSubmitEditing={signIn} />
-            {!!error && <Text style={styles.error}>{error}</Text>}
-            <Pressable style={styles.button} onPress={signIn} disabled={loading || !email || !password}>
-              {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Sign in</Text>}
-            </Pressable>
-            <Text style={styles.hint}>Set EXPO_PUBLIC_API_URL to your deployed API URL when testing on a device.</Text>
-          </View>
-        </KeyboardAvoidingView>
-      ) : loading && !metrics ? (
-        <View style={styles.center}><ActivityIndicator size="large" color="#5f259f" /></View>
-      ) : (
-        <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#5f259f" />}>
-          {!!error && <Text style={styles.error}>{error}</Text>}
-          <Text style={styles.sectionTitle}>This bill cycle</Text>
-          <View style={styles.metrics}>
-            <Metric title="Household spend" value={money(metrics?.familySpentThisMonth)} />
-            <Metric title="Your spend" value={money(metrics?.personalSpentThisMonth)} />
-          </View>
-          <View style={[styles.card, { marginTop: 12 }]}>
-            <Text style={styles.muted}>Your net balance</Text>
-            <Text style={styles.balance}>{money(metrics?.personalNetBalance)}</Text>
-            <Text style={styles.muted}>{metrics?.familyMembersCount || 0} household members</Text>
-          </View>
-          <Text style={[styles.sectionTitle, { marginTop: 24 }]}>Recent expenses</Text>
-          {expenses.map(expense => (
-            <View key={expense.id} style={styles.expense}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.expenseName}>{expense.name}</Text>
-                <Text style={styles.muted}>{expense.categoryName || 'Expense'} · {expense.userName || 'Household member'} · {new Date(expense.date).toLocaleDateString()}</Text>
-              </View>
-              <Text style={styles.expenseAmount}>{money(expense.price)}</Text>
-            </View>
-          ))}
-          {!expenses.length && <Text style={styles.muted}>No expenses recorded yet.</Text>}
-        </ScrollView>
-      )}
-    </SafeAreaView>
-  );
-}
-
-function Metric({ title, value }: { title: string; value: string }) {
-  return <View style={styles.metric}><Text style={styles.muted}>{title}</Text><Text style={styles.metricValue}>{value}</Text></View>;
+  return <SafeAreaView style={{flex:1,backgroundColor}}>
+    <StatusBar style={dark?'light':'dark'}/>
+    {failed ? <View style={styles.center}>
+      <Text style={[styles.name,{color}]}>Namma Mane Karchu</Text>
+      <Text style={{color}}>Reconnect to load your household.</Text>
+      <Pressable style={styles.button} onPress={() => {setFailed(false);retry(a => a+1)}}>
+        <Text style={{color:'white',fontWeight:'700'}}>Try again</Text>
+      </Pressable>
+    </View> : <WebView ref={view} key={attempt} source={{uri:site+'/'}} style={{backgroundColor}}
+      incognito cacheEnabled={false} pullToRefreshEnabled startInLoadingState
+      onLoadStart={() => {loaded.current=false}}
+      onLoad={() => {loaded.current=true;flush()}}
+      onError={() => setFailed(true)}
+      onHttpError={({nativeEvent}) => {if (trusted(nativeEvent.url)) setFailed(true)}}
+      originWhitelist={['*']} onShouldStartLoadWithRequest={request => {
+        if (trusted(request.url) || request.isTopFrame === false && request.url.startsWith('https://maps.google.com/')) return true;
+        if (/^(https?:|upi:|tel:|mailto:|whatsapp:|sms:)/i.test(request.url)) Linking.openURL(request.url).catch(() => {});
+        return false;
+      }}
+      onMessage={handleMessage}
+      renderLoading={() => <View style={[StyleSheet.absoluteFill,styles.center,{backgroundColor}]}>
+        <ActivityIndicator size="large" color="#e94d13"/><Text style={[styles.name,{color}]}>Namma Mane Karchu</Text>
+      </View>}/>}
+  </SafeAreaView>;
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#f5f2f9' },
-  header: { backgroundColor: '#5f259f', paddingHorizontal: 18, paddingVertical: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  brand: { width: 42, height: 42, borderRadius: 14, overflow: 'hidden', textAlign: 'center', textAlignVertical: 'center', backgroundColor: '#fff', color: '#5f259f', fontWeight: '800', fontSize: 24 },
-  title: { color: '#fff', fontSize: 17, fontWeight: '800' },
-  subtitle: { color: '#e7d9f5', fontSize: 12, marginTop: 2 },
-  signOut: { color: '#fff', fontWeight: '700', padding: 8 },
-  center: { flex: 1, justifyContent: 'center', padding: 20 },
-  content: { padding: 18, paddingBottom: 36 },
-  card: { backgroundColor: '#fff', borderRadius: 18, padding: 20, shadowColor: '#32134d', shadowOpacity: 0.08, shadowRadius: 14, elevation: 2 },
-  heading: { fontSize: 22, fontWeight: '800', color: '#271632', marginBottom: 6 },
-  muted: { color: '#77717c', fontSize: 12 },
-  input: { borderWidth: 1, borderColor: '#e6e1eb', borderRadius: 12, backgroundColor: '#fff', paddingHorizontal: 14, paddingVertical: 13, fontSize: 15, marginTop: 14 },
-  button: { borderRadius: 12, backgroundColor: '#5f259f', minHeight: 48, justifyContent: 'center', alignItems: 'center', marginTop: 16 },
-  buttonText: { color: '#fff', fontWeight: '800', fontSize: 15 },
-  hint: { color: '#847d89', fontSize: 11, lineHeight: 16, marginTop: 14 },
-  error: { color: '#a12636', backgroundColor: '#fff0f1', padding: 12, borderRadius: 10, marginBottom: 12 },
-  sectionTitle: { color: '#32253c', fontWeight: '800', fontSize: 18, marginBottom: 12 },
-  metrics: { flexDirection: 'row', gap: 10 },
-  metric: { backgroundColor: '#fff', borderRadius: 16, padding: 16, flex: 1, minHeight: 90, justifyContent: 'space-between' },
-  metricValue: { color: '#5f259f', fontSize: 18, fontWeight: '800', marginTop: 8 },
-  balance: { color: '#261832', fontWeight: '800', fontSize: 28, marginVertical: 8 },
-  expense: { backgroundColor: '#fff', borderRadius: 14, padding: 14, flexDirection: 'row', alignItems: 'center', marginBottom: 9, gap: 12 },
-  expenseName: { color: '#312539', fontWeight: '700', fontSize: 14, marginBottom: 4 },
-  expenseAmount: { color: '#30213b', fontWeight: '800', fontSize: 14 }
+  center:{flex:1,alignItems:'center',justifyContent:'center',padding:24,gap:18},
+  name:{fontSize:23,fontWeight:'800',letterSpacing:-0.8},
+  button:{backgroundColor:'#c53b09',paddingHorizontal:24,paddingVertical:14,borderRadius:16}
 });

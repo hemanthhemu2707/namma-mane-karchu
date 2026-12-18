@@ -2260,7 +2260,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                   <div
                     style={{
                       display: 'flex',
-                      background: 'var(--bg-elevated, rgba(124, 58, 237, 0.08))',
+                      background: 'var(--bg-elevated, rgba(213, 72, 16, 0.08))',
                       padding: 4,
                       borderRadius: 12,
                       border: '1px solid var(--border-subtle)',

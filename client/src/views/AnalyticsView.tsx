@@ -863,7 +863,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenBillGenerato
                     cursor: 'pointer',
                     border: hasSpend ? '1.5px solid rgba(139, 92, 246, 0.4)' : '1px solid var(--border-subtle)',
                     background: isHeavy
-                      ? 'linear-gradient(135deg, #7C3AED 0%, #5F259F 100%)'
+                      ? 'var(--action-fill)'
                       : isMedium
                       ? 'rgba(139, 92, 246, 0.4)'
                       : hasSpend
@@ -1065,7 +1065,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenBillGenerato
               height: 32,
               borderRadius: 9,
               background: '#EDE9FE',
-              color: '#7C3AED',
+              color: 'var(--primary)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center'
@@ -1314,7 +1314,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenBillGenerato
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '16px 18px',
-          background: 'linear-gradient(135deg, rgba(95, 37, 159, 0.08) 0%, rgba(95, 37, 159, 0.16) 100%)',
+          background: 'linear-gradient(135deg, rgba(213, 72, 16, 0.08) 0%, rgba(213, 72, 16, 0.16) 100%)',
           border: '1.5px solid var(--border-subtle)',
           cursor: 'pointer',
           borderRadius: 18,
@@ -1327,12 +1327,12 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenBillGenerato
               width: 42,
               height: 42,
               borderRadius: 12,
-              background: 'linear-gradient(135deg, #7C3AED 0%, #5F259F 100%)',
+              background: 'var(--action-fill)',
               color: '#FFFFFF',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 4px 12px rgba(95, 37, 159, 0.25)'
+              boxShadow: '0 4px 12px rgba(213, 72, 16, 0.25)'
             }}
           >
             <FileText size={22} strokeWidth={2.4} />

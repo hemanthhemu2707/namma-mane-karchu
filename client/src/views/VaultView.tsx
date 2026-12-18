@@ -330,7 +330,7 @@ export const VaultView: React.FC = () => {
       label: 'Rental Agreement',
       subtitle: 'House agreement, lease deeds',
       icon: (
-        <div style={{ width: 28, height: 28, borderRadius: 8, background: '#EDE9FE', color: '#7C3AED', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ width: 28, height: 28, borderRadius: 8, background: '#EDE9FE', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <FileText size={16} />
         </div>
       )

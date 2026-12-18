@@ -29,12 +29,14 @@ import { UpiPaymentModal } from './UpiPaymentModal';
 export interface RecentActivityModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onPaymentReported: (creditorId:number) => void;
   onNavigateToTab?: (tab: string) => void;
 }
 
 export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
   isOpen,
   onClose,
+  onPaymentReported,
   onNavigateToTab
 }) => {
   const { user, family } = useAuth();
@@ -258,12 +260,12 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
                 width: 40,
                 height: 40,
                 borderRadius: 12,
-                background: 'linear-gradient(135deg, #7C3AED 0%, #4F46E5 100%)',
+                background: 'var(--action-fill)',
                 color: '#FFFFFF',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                boxShadow: '0 4px 14px rgba(124, 58, 237, 0.35)',
+                boxShadow: '0 4px 14px rgba(213, 72, 16, 0.35)',
                 flexShrink: 0
               }}
             >
@@ -315,7 +317,7 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
               height: 32,
               borderRadius: '50%',
               border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.12))',
-              background: 'var(--bg-elevated, rgba(124, 58, 237, 0.08))',
+              background: 'var(--bg-elevated, rgba(213, 72, 16, 0.08))',
               color: 'var(--text-primary, #0F172A)',
               cursor: 'pointer',
               display: 'flex',
@@ -347,10 +349,10 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
               display: 'grid',
               gridTemplateColumns: 'repeat(3, 1fr)',
               gap: 6,
-              background: 'var(--bg-elevated, rgba(124, 58, 237, 0.06))',
+              background: 'var(--bg-elevated, rgba(213, 72, 16, 0.06))',
               padding: 4,
               borderRadius: 12,
-              border: '1px solid var(--border-subtle, rgba(124, 58, 237, 0.12))'
+              border: '1px solid var(--border-subtle, rgba(213, 72, 16, 0.12))'
             }}
           >
             <button
@@ -365,7 +367,7 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
                 cursor: 'pointer',
                 background: activeTab === 'ALL' ? '#7C3AED' : 'transparent',
                 color: activeTab === 'ALL' ? '#FFFFFF' : 'var(--text-secondary, #64748B)',
-                boxShadow: activeTab === 'ALL' ? '0 2px 8px rgba(124, 58, 237, 0.35)' : 'none',
+                boxShadow: activeTab === 'ALL' ? '0 2px 8px rgba(213, 72, 16, 0.35)' : 'none',
                 transition: 'all 0.15s ease'
               }}
             >
@@ -383,7 +385,7 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
                 cursor: 'pointer',
                 background: activeTab === 'TRANSACTIONS' ? '#7C3AED' : 'transparent',
                 color: activeTab === 'TRANSACTIONS' ? '#FFFFFF' : 'var(--text-secondary, #64748B)',
-                boxShadow: activeTab === 'TRANSACTIONS' ? '0 2px 8px rgba(124, 58, 237, 0.35)' : 'none',
+                boxShadow: activeTab === 'TRANSACTIONS' ? '0 2px 8px rgba(213, 72, 16, 0.35)' : 'none',
                 transition: 'all 0.15s ease'
               }}
             >
@@ -401,7 +403,7 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
                 cursor: 'pointer',
                 background: activeTab === 'SETTLEMENTS' ? '#7C3AED' : 'transparent',
                 color: activeTab === 'SETTLEMENTS' ? '#FFFFFF' : 'var(--text-secondary, #64748B)',
-                boxShadow: activeTab === 'SETTLEMENTS' ? '0 2px 8px rgba(124, 58, 237, 0.35)' : 'none',
+                boxShadow: activeTab === 'SETTLEMENTS' ? '0 2px 8px rgba(213, 72, 16, 0.35)' : 'none',
                 transition: 'all 0.15s ease'
               }}
             >
@@ -465,7 +467,7 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
                     border: 'none',
                     borderRadius: 8,
                     padding: '7px 12px',
-                    background: 'linear-gradient(135deg, #7C3AED 0%, #6366F1 100%)',
+                    background: 'var(--action-fill)',
                     color: '#FFFFFF',
                     fontSize: 11.5,
                     fontWeight: 700,
@@ -475,7 +477,7 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
                     alignItems: 'center',
                     gap: 4,
                     flexShrink: 0,
-                    boxShadow: '0 2px 8px rgba(124, 58, 237, 0.35)'
+                    boxShadow: '0 2px 8px rgba(213, 72, 16, 0.35)'
                   }}
                 >
                   <span>Update</span>
@@ -490,7 +492,7 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
             <div
               className="admin-reminder-glow-card"
               style={{
-                background: 'linear-gradient(135deg, rgba(124, 58, 237, 0.12) 0%, rgba(236, 72, 153, 0.08) 100%)',
+                background: 'linear-gradient(135deg, rgba(213, 72, 16, 0.12) 0%, rgba(236, 72, 153, 0.08) 100%)',
                 borderRadius: 18,
                 padding: '16px 18px',
                 border: '1.5px solid rgba(167, 139, 250, 0.4)',
@@ -507,12 +509,12 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
                       width: 36,
                       height: 36,
                       borderRadius: 10,
-                      background: 'linear-gradient(135deg, #7C3AED 0%, #6366F1 100%)',
+                      background: 'var(--action-fill)',
                       color: '#FFFFFF',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      boxShadow: '0 4px 12px rgba(124, 58, 237, 0.4)',
+                      boxShadow: '0 4px 12px rgba(213, 72, 16, 0.4)',
                       flexShrink: 0
                     }}
                   >
@@ -562,7 +564,7 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
                         padding: '12px 14px',
                         background: 'var(--bg-card, #FFFFFF)',
                         borderRadius: 14,
-                        border: '1px solid var(--border-subtle, rgba(124, 58, 237, 0.15))',
+                        border: '1px solid var(--border-subtle, rgba(213, 72, 16, 0.15))',
                         boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)'
                       }}
                     >
@@ -1141,7 +1143,7 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
               checked={dontShowToday}
               onChange={(e) => setDontShowToday(e.target.checked)}
               style={{
-                accentColor: '#7C3AED',
+                accentColor: 'var(--primary)',
                 width: 15,
                 height: 15,
                 borderRadius: 4,
@@ -1159,12 +1161,12 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
               padding: '12px 18px',
               borderRadius: 14,
               border: 'none',
-              background: 'linear-gradient(135deg, #7C3AED 0%, #5B21B6 100%)',
+              background: 'var(--action-fill)',
               color: '#FFFFFF',
               fontSize: 14,
               fontWeight: 700,
               cursor: 'pointer',
-              boxShadow: '0 4px 16px rgba(124, 58, 237, 0.4)',
+              boxShadow: '0 4px 16px rgba(213, 72, 16, 0.4)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -1188,8 +1190,9 @@ export const RecentActivityModal: React.FC<RecentActivityModalProps> = ({
           amount={selectedUpiPayment.amount}
           transactionNote={`Settlement to ${selectedUpiPayment.creditorName}`}
           onPaymentSuccess={() => {
+            onPaymentReported(selectedUpiPayment.creditorId);
             setSelectedUpiPayment(null);
-            fetchData();
+            handleClose();
           }}
         />
       )}

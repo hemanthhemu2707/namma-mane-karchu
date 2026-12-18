@@ -350,11 +350,11 @@ export const BillGeneratorView: React.FC<BillGeneratorViewProps> = ({ onBackToDa
           <div
             className="fintech-card"
             style={{
-              background: 'linear-gradient(135deg, #4A1B80 0%, #5F259F 100%)',
+              background: 'var(--action-fill)',
               color: '#FFFFFF',
               border: 'none',
               padding: 20,
-              boxShadow: '0 8px 24px rgba(95, 37, 159, 0.25)'
+              boxShadow: '0 8px 24px rgba(213, 72, 16, 0.25)'
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
