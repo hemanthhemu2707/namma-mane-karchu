@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { waitUntil } from '@vercel/functions';
-import webpush from 'web-push';
+const loadWebPush: () => Promise<typeof import('web-push')> = require('../../webPush.cjs');
 import { query } from '../config/db';
 import type { AuthenticatedRequest } from '../middleware/authMiddleware';
 
@@ -80,6 +80,7 @@ async function deliver(device: Device, alert: Alert): Promise<boolean> {
       if (response.ok && data?.status === 'ok') return true;
       expired = data?.details?.error === 'DeviceNotRegistered';
     } else if (webEndpoint(endpoint) && publicKey && privateKey) {
+      const webpush = await loadWebPush();
       await webpush.sendNotification({endpoint,keys:{p256dh,auth}},JSON.stringify(alert),{
         timeout:8000,TTL:3600,vapidDetails:{publicKey,privateKey,subject:process.env.VAPID_SUBJECT || 'https://namma-mane-karchu.vercel.app/'}
       });

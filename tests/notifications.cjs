@@ -1,7 +1,8 @@
 // Run after npm run build. No network calls, live credentials or household data.
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const webPush = require('web-push');
+async function run() {
+const webPush = await require('../server/webPush.cjs')();
 const keys = webPush.generateVAPIDKeys();
 Object.assign(process.env, {
   DATABASE_URL:'postgres://localhost/unused',
@@ -38,7 +39,7 @@ async function check() {
     assert(signed.headers.Authorization && signed.body);
     sends.push(JSON.parse(payload).url);
   };
-  require.cache[require.resolve('web-push')].exports = {...webPush,sendNotification};
+  require.cache[require.resolve('../server/webPush.cjs')].exports = async () => ({...webPush,sendNotification});
   const push = require('../server/dist/controllers/pushController');
   global.fetch = async (url,options) => {
     assert.equal(url,'https://exp.host/--/api/v2/push/send');
@@ -63,4 +64,6 @@ async function check() {
   assert.match(requests.at(-1).sql,/s.us_id=\$2 AND s.endpoint=\$3/);
   console.log('PASS membership, role refresh, VAPID signing, Expo payloads, device ownership and family filtering');
 }
-check().catch(error=>{console.error(error);process.exitCode=1});
+await check();
+}
+run().catch(error=>{console.error(error);process.exitCode=1});

@@ -29,8 +29,7 @@ export default function handler(req: any, res: any) {
   if (initError) {
     return res.status(500).json({
       success: false,
-      error: 'API Initialization Failed',
-      details: initError
+      error: 'API Initialization Failed'
     });
   }
 
